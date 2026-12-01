@@ -168,6 +168,10 @@
       .prod-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:end}
       .prod-tools .field{margin:0}
       .prod-tools .f-search{flex:1;min-width:180px}
+      .sub-chips{display:flex;gap:7px;flex-wrap:wrap;margin:-2px 0 12px}
+      .sub-chips button{border:1.5px solid var(--line);background:var(--card);color:var(--ink-2);border-radius:999px;padding:7px 15px;font-weight:600;font-size:13.5px;min-height:38px}
+      .sub-chips button:active{transform:scale(.97)}
+      .sub-chips button.active{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-strong)}
       .prod-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-items:start}
       @media (min-width:700px){.prod-grid{grid-template-columns:repeat(3,1fr)}}
       @media (min-width:1020px){.prod-grid{grid-template-columns:repeat(4,1fr)}}
@@ -387,18 +391,31 @@
         <section id="view-products" class="hidden">
           <h2 class="view-title">Kelola Produk</h2>
           <p class="view-sub" id="prodCountNote">Memuat produk…</p>
+          <div class="seg" id="prodKindSeg" role="tablist" aria-label="Jenis produk">
+            <button type="button" data-pkind="jasa" class="active" id="prodTabJasa">Jasa Online</button>
+            <button type="button" data-pkind="thrifting" id="prodTabThrift">Thrifting</button>
+          </div>
+          <div class="sub-chips hidden" id="prodSubChips" role="group" aria-label="Sub-kategori thrifting">
+            <button type="button" data-sub="semua" class="active">Semua</button>
+            <button type="button" data-sub="Topi">Topi</button>
+            <button type="button" data-sub="Jaket">Jaket</button>
+            <button type="button" data-sub="Baju">Baju</button>
+            <button type="button" data-sub="Celana">Celana</button>
+            <button type="button" data-sub="Sepatu">Sepatu</button>
+            <button type="button" data-sub="Tas">Tas</button>
+          </div>
           <div class="prod-tools">
             <div class="field f-search">
               <label for="prodSearch">Cari produk</label>
               <input class="input" id="prodSearch" type="search" placeholder="Nama produk…" />
             </div>
-            <div class="field">
+            <div class="field" id="prodCatField">
               <label for="prodCatFilter">Kategori</label>
               <select class="input" id="prodCatFilter">
                 <option value="semua">Semua kategori</option>
                 <option>CV</option><option>Undangan</option><option>Pamflet</option><option>Skripsi</option>
                 <option>Olah Data</option><option>Transkrip</option><option>PPT</option><option>Edit Foto</option>
-                <option>Toko Online</option><option>Thrifting</option>
+                <option>Toko Online</option>
               </select>
             </div>
             <button class="btn gold" id="addProductBtn" type="button">+ Tambah Produk</button>
@@ -556,6 +573,7 @@
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
         threads: [], threadSeen: {}, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
         openOrders: {}, orderKind: "semua",
+        prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
         pendingLogo: null, chatAttach: null,
         pollTimer: null, cdTimer: null
@@ -1475,14 +1493,39 @@
       function renderProducts() {
         var q = ($("prodSearch").value || "").toLowerCase().trim();
         var cat = $("prodCatFilter").value;
-        var list = S.products.filter(function (p) {
-          if (cat !== "semua" && p.cat !== cat) return false;
+        var kind = S.prodKind;
+        var jasaN = S.products.filter(function (p) { return !p.fisik; }).length;
+        var thrN = S.products.length - jasaN;
+        $("prodTabJasa").textContent = "Jasa Online (" + jasaN + ")";
+        $("prodTabThrift").textContent = "Thrifting (" + thrN + ")";
+        document.querySelectorAll("#prodKindSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-pkind") === kind);
+        });
+        var chips = $("prodSubChips");
+        chips.classList.toggle("hidden", kind !== "thrifting");
+        chips.querySelectorAll("button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-sub") === S.prodSub);
+        });
+        $("prodCatField").classList.toggle("hidden", kind === "thrifting");
+        var inKind = S.products.filter(function (p) { return kind === "thrifting" ? !!p.fisik : !p.fisik; });
+        var list = inKind.filter(function (p) {
+          if (kind === "thrifting") { if (S.prodSub !== "semua" && p.sub !== S.prodSub) return false; }
+          else if (cat !== "semua" && p.cat !== cat) return false;
           if (q && p.name.toLowerCase().indexOf(q) < 0) return false;
           return true;
         });
-        $("prodCountNote").textContent = S.booted ? ("Total " + S.products.length + " produk (" + S.products.filter(function (p) { return !p.fisik; }).length + " jasa + " + S.products.filter(function (p) { return p.fisik; }).length + " thrifting). Perubahan harga/stok langsung berlaku di toko pembeli.") : "Memuat produk…";
+        $("prodCountNote").textContent = S.booted ? ("Total " + S.products.length + " produk (" + jasaN + " jasa + " + thrN + " thrifting). Perubahan harga/stok langsung berlaku di toko pembeli.") : "Memuat produk…";
         if (!S.booted) { $("productsList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat produk…</div>'; return; }
-        if (!list.length) { $("productsList").innerHTML = '<div class="empty-box"><b>Tidak ada produk yang cocok</b>Coba kata kunci atau kategori lain.</div>'; return; }
+        if (!list.length) {
+          if (!inKind.length) {
+            $("productsList").innerHTML = '<div class="empty-box"><b>Belum ada produk ' + (kind === "thrifting" ? "Thrifting" : "Jasa Online") + '</b>Ketuk “+ Tambah Produk” untuk menambahkan produk pertama di tab ini.</div>';
+          } else if (kind === "thrifting" && S.prodSub !== "semua" && !q) {
+            $("productsList").innerHTML = '<div class="empty-box"><b>Belum ada produk ' + esc(S.prodSub) + '</b>Ketuk “+ Tambah Produk” untuk menambahkan produk ' + esc(S.prodSub) + ' pertama.</div>';
+          } else {
+            $("productsList").innerHTML = '<div class="empty-box"><b>Tidak ada produk yang cocok</b>Coba kata kunci atau kategori lain.</div>';
+          }
+          return;
+        }
         $("productsList").innerHTML = list.map(function (p) {
           var img = imgURL(p.img);
           var thumb = img
@@ -1504,7 +1547,7 @@
       }
       function openProductForm(p) {
         var isNew = !p;
-        p = p || { id: "", name: "", cat: "CV", sub: "Topi", price: 0, stock: 1, weight: 1, desc: "", img: "", fisik: false, sort: S.products.length };
+        p = p || { id: "", name: "", cat: "CV", sub: S.prodSub !== "semua" ? S.prodSub : "Topi", price: 0, stock: 1, weight: 1, desc: "", img: "", fisik: S.prodKind === "thrifting", sort: S.products.length };
         var catOpts = JASA_CATS.map(function (c) { return '<option value="' + c + '"' + (p.cat === c ? " selected" : "") + ">" + c + "</option>"; }).join("");
         var subOpts = THRIFT_SUBS.map(function (c) { return '<option value="' + c + '"' + (p.sub === c ? " selected" : "") + ">" + c + "</option>"; }).join("");
         openModal("<h3>" + (isNew ? "Tambah Produk" : "Edit Produk") + "</h3><p class='m-sub'>" + (isNew ? "Produk baru langsung tampil di toko pembeli setelah disimpan." : "Perubahan langsung berlaku di toko pembeli.") + "</p>" +
@@ -1980,12 +2023,24 @@
         document.querySelectorAll(".tab").forEach(function (t) {
           t.addEventListener("click", function () { switchView(t.getAttribute("data-view")); });
         });
-        document.querySelectorAll(".seg button").forEach(function (b) {
+        document.querySelectorAll("#view-orders .seg button").forEach(function (b) {
           b.addEventListener("click", function () {
-            document.querySelectorAll(".seg button").forEach(function (x) { x.classList.remove("active"); });
+            document.querySelectorAll("#view-orders .seg button").forEach(function (x) { x.classList.remove("active"); });
             b.classList.add("active");
             S.orderKind = b.getAttribute("data-kind");
             renderOrders();
+          });
+        });
+        document.querySelectorAll("#prodKindSeg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            S.prodKind = b.getAttribute("data-pkind");
+            renderProducts();
+          });
+        });
+        document.querySelectorAll("#prodSubChips button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            S.prodSub = b.getAttribute("data-sub");
+            renderProducts();
           });
         });
         $("orderStageFilter").addEventListener("change", renderOrders);
