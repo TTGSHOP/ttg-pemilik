@@ -190,6 +190,20 @@
       .chat-form{display:flex;gap:8px;padding:11px;border-top:1px solid var(--line);align-items:flex-end}
       .chat-form textarea{flex:1;min-height:44px;max-height:110px;resize:none}
       .chat-form .btn{min-height:44px}
+      .thread-row{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 15px;margin-bottom:10px;cursor:pointer;font:inherit;color:inherit}
+      .thread-row:active{transform:scale(.99)}
+      .thread-row .t-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+      .thread-row .t-name{font-weight:800;color:var(--navy);font-size:15.5px}
+      .thread-row .t-topic{font-weight:600;font-size:13.5px;color:var(--ink);margin-top:3px}
+      .thread-row .t-last{font-size:13px;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .thread-row .t-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink-3);margin-top:6px}
+      .thread-row .t-unread{background:var(--red);color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;margin-left:auto}
+      .chip.chat-active{background:var(--green-soft);color:var(--green)}
+      .chip.chat-wait{background:var(--gold-soft);color:var(--gold-strong)}
+      .thread-head{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:13px 15px;margin-bottom:12px}
+      .thread-head .th-main{flex:1;min-width:180px}
+      .thread-head .th-name{font-weight:800;color:var(--navy);font-size:16px}
+      .thread-head .th-topic{font-size:13.5px;color:var(--ink-2);margin-top:2px}
 
       /* ---------- Settings ---------- */
       .rate-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fbfcfe}
@@ -387,16 +401,32 @@
         <!-- ===== CHAT ===== -->
         <section id="view-chat" class="hidden">
           <h2 class="view-title">Live Chat Pembeli</h2>
-          <p class="view-sub">Satu utas percakapan dengan pembeli toko. Balasanmu langsung tampil di toko pembeli.</p>
-          <div class="chat-box">
-            <div class="chat-msgs" id="chatMsgs"><div class="loading-box"><span class="spin dark"></span> Memuat chat…</div></div>
-            <form class="chat-form" id="chatForm">
-              <button class="btn small" type="button" id="chatAttachBtn" title="Lampirkan file">📎</button>
-              <input type="file" id="chatFile" class="hidden" />
-              <textarea class="input" id="chatInput" rows="1" placeholder="Tulis balasan untuk pembeli…"></textarea>
-              <button class="btn primary" type="submit" id="chatSendBtn">Kirim</button>
-            </form>
-            <div id="chatAttachInfo" class="hidden" style="padding:0 12px 10px;font-size:13px;color:var(--ink-2)"></div>
+          <p class="view-sub">Tiap pembeli punya percakapan sendiri — ketuk satu percakapan untuk membuka dan membalasnya. Maksimal 3 obrolan aktif sekaligus, sisanya menunggu antrian. Percakapan tetap tersimpan di sini sampai kamu mengakhirinya.</p>
+
+          <div id="threadListWrap">
+            <div id="threadList"><div class="loading-box"><span class="spin dark"></span> Memuat percakapan…</div></div>
+          </div>
+
+          <div id="threadDetail" class="hidden">
+            <div class="thread-head">
+              <button class="btn small" type="button" id="chatBackBtn">‹ Kembali</button>
+              <div class="th-main">
+                <div class="th-name" id="thName">—</div>
+                <div class="th-topic" id="thTopic"></div>
+                <div style="margin-top:6px" id="thStatus"></div>
+              </div>
+              <button class="btn danger" type="button" id="endThreadBtn">Akhiri Obrolan</button>
+            </div>
+            <div class="chat-box">
+              <div class="chat-msgs" id="chatMsgs"><div class="loading-box"><span class="spin dark"></span> Memuat chat…</div></div>
+              <form class="chat-form" id="chatForm">
+                <button class="btn small" type="button" id="chatAttachBtn" title="Lampirkan file">📎</button>
+                <input type="file" id="chatFile" class="hidden" />
+                <textarea class="input" id="chatInput" rows="1" placeholder="Tulis balasan untuk pembeli ini…"></textarea>
+                <button class="btn primary" type="submit" id="chatSendBtn">Kirim</button>
+              </form>
+              <div id="chatAttachInfo" class="hidden" style="padding:0 12px 10px;font-size:13px;color:var(--ink-2)"></div>
+            </div>
           </div>
         </section>
 
@@ -516,6 +546,7 @@
         user: null, booted: false,
         products: [], orders: [], chat: [], settings: null,
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
+        threads: [], threadSeen: {}, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
         openOrders: {}, orderKind: "semua",
         currentView: "dashboard",
         pendingLogo: null, chatAttach: null,
@@ -713,6 +744,11 @@
         }
         return m;
       }
+      function rowToThreadMsg(r) {
+        var m = rowToChat(r);
+        m.from = (r.sender === "owner" || r.sender === "seller") ? "owner" : "buyer";
+        return m;
+      }
       function applySettingsRow(r) {
         var st = { storeName: "TTG", storeDesc: "", storeLogo: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)) };
         if (!r) return st;
@@ -765,6 +801,7 @@
         S.user = null; S.booted = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {};
+        S.threads = []; S.threadSeen = {}; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
@@ -788,10 +825,9 @@
         return Promise.all([
           sb.from("store_products").select("*").order("sort", { ascending: true }),
           sb.from("store_orders").select("*").order("created_at", { ascending: true }),
-          sb.from("store_settings").select("*").eq("id", "main").maybeSingle(),
-          sb.from("store_chat").select("*").order("created_at", { ascending: true })
+          sb.from("store_settings").select("*").eq("id", "main").maybeSingle()
         ]).then(function (res) {
-          var rp1 = res[0], ro = res[1], rs = res[2], rc = res[3];
+          var rp1 = res[0], ro = res[1], rs = res[2];
           if (rp1.error) toast("Gagal memuat produk: " + rp1.error.message, "err");
           else S.products = (rp1.data || []).map(rowToProduct);
           if (ro.error) toast("Gagal memuat pesanan: " + ro.error.message, "err");
@@ -799,11 +835,10 @@
           if (!rs.error && rs.data) S.settings = applySettingsRow(rs.data);
           if (!S.settings) S.settings = applySettingsRow(null);
           if (first) fillSettingsForm();
-          if (rc.error) toast("Gagal memuat chat: " + rc.error.message, "err");
-          else ingestChat((rc.data || []).map(rowToChat), first);
           $("hdrStoreName").textContent = S.settings.storeName || "TTG";
           S.booted = true;
           renderAll();
+          return loadThreads(first);
         }).catch(function (e) { toast("Gagal terhubung ke server: " + (e.message || e), "err"); });
       }
       function ingestOrders(list, first) {
@@ -820,19 +855,60 @@
           newOnes.forEach(function (o) { toast("🔔 Pesanan baru masuk: " + (o.no || "") + " dari " + (o.name || "pembeli")); });
         }
       }
-      function ingestChat(list, first) {
-        var added = 0;
-        list.forEach(function (m) {
-          if (!S.knownChatIds[m._cid]) {
-            S.knownChatIds[m._cid] = 1;
-            if (!first && m.from === "buyer") { added++; }
-          }
+      /* ---------- Live Chat per-pembeli (RPC store_chat_*) ---------- */
+      function sortThreads(list) {
+        var act = [], wait = [];
+        (list || []).forEach(function (t) { (t.status === "waiting" ? wait : act).push(t); });
+        wait.sort(function (a, b) {
+          var pa = (typeof a.queue_position === "number" ? a.queue_position : 9999);
+          var pb = (typeof b.queue_position === "number" ? b.queue_position : 9999);
+          if (pa !== pb) return pa - pb;
+          return String(a.last_at || "").localeCompare(String(b.last_at || ""));
         });
-        S.chat = list;
-        if (added && S.currentView !== "chat") {
-          S.unseenChat += added;
-          toast("💬 Ada " + added + " pesan chat baru dari pembeli.");
-        }
+        return act.concat(wait);
+      }
+      function threadById(id) {
+        for (var i = 0; i < S.threads.length; i++) if (String(S.threads[i].id) === String(id)) return S.threads[i];
+        return null;
+      }
+      function unreadChatCount() {
+        var n = 0;
+        S.threads.forEach(function (t) {
+          if (S.openThreadId && String(t.id) === String(S.openThreadId)) return;
+          var seen = S.threadSeen[t.id] || 0;
+          var c = Number(t.msg_count) || 0;
+          if (c > seen) n += (c - seen);
+        });
+        return n;
+      }
+      function loadThreads(first) {
+        if (!sb || !S.user) return Promise.resolve();
+        return sb.rpc("store_chat_owner_list_threads").then(function (res) {
+          if (res.error) { if (first) toast("Gagal memuat daftar chat: " + res.error.message, "err"); return; }
+          var prevUnread = S.unseenChat;
+          S.threads = sortThreads(res.data || []);
+          if (first || !S.threadsLoaded) {
+            S.threadSeen = {};
+            S.threads.forEach(function (t) { S.threadSeen[t.id] = Number(t.msg_count) || 0; });
+          }
+          S.threadsLoaded = true;
+          /* Utas yang sedang dibuka dianggap terbaca */
+          if (S.openThreadId) {
+            var ot = threadById(S.openThreadId);
+            if (ot) { S.threadSeen[ot.id] = Number(ot.msg_count) || 0; S.openThread = ot; }
+            else { S.openThreadId = null; S.openThread = null; S.openMsgs = []; }
+          }
+          S.unseenChat = unreadChatCount();
+          if (!first && S.unseenChat > prevUnread && S.currentView !== "chat") {
+            toast("💬 Ada pesan chat baru dari pembeli. Buka tab Live Chat untuk membalasnya.");
+          }
+          updateBadges();
+          if (S.currentView === "dashboard") renderDashboard();
+          if (S.currentView === "chat") {
+            if (S.openThreadId) refreshOpenThread(false);
+            else renderThreadList();
+          }
+        }).catch(function () {});
       }
       function startPolling() {
         stopPolling();
@@ -876,8 +952,9 @@
           t.classList.toggle("active", t.getAttribute("data-view") === name);
         });
         if (name === "chat") {
-          S.unseenChat = 0; updateBadges();
-          var box = $("chatMsgs"); box.scrollTop = box.scrollHeight;
+          renderChat();
+          loadThreads(false);
+          if (S.openThreadId) { var box = $("chatMsgs"); box.scrollTop = box.scrollHeight; }
         }
         if (name === "settings" && typeof updateInstallVisibility === "function") updateInstallVisibility();
         window.scrollTo({ top: 0 });
@@ -1562,13 +1639,93 @@
       }
 
       /* ================= CHAT ================= */
+      function threadStatusChip(t) {
+        if (t.status === "waiting") {
+          var pos = (typeof t.queue_position === "number" && t.queue_position > 0) ? t.queue_position : "–";
+          return '<span class="chip chat-wait">⏳ Menunggu · antrian ke-' + esc(pos) + "</span>";
+        }
+        return '<span class="chip chat-active">🟢 Aktif</span>';
+      }
       function renderChat() {
-        var box = $("chatMsgs");
         if (!S.booted) return;
+        if (S.openThreadId) renderThreadDetail(false);
+        else renderThreadList();
+      }
+      function renderThreadList() {
+        $("threadDetail").classList.add("hidden");
+        $("threadListWrap").classList.remove("hidden");
+        var wrap = $("threadList");
+        if (!S.threadsLoaded) { wrap.innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat percakapan…</div>'; return; }
+        if (!S.threads.length) {
+          wrap.innerHTML = '<div class="empty-box"><b>Belum ada percakapan</b>Percakapan pembeli yang bertanya lewat Live Chat toko akan muncul di sini, lengkap dengan nama dan perihalnya.</div>';
+          return;
+        }
+        wrap.innerHTML = S.threads.map(function (t) {
+          var seen = S.threadSeen[t.id] || 0;
+          var unread = Math.max(0, (Number(t.msg_count) || 0) - seen);
+          var lastTs = t.last_at ? Date.parse(t.last_at) : NaN;
+          return '<button class="thread-row" type="button" data-thread="' + esc(t.id) + '">' +
+            '<span class="t-top"><span class="t-name">' + esc(t.buyer_name || "Pembeli") + "</span>" + threadStatusChip(t) +
+            (unread ? '<span class="t-unread">' + unread + "</span>" : "") + "</span>" +
+            '<span class="t-topic" style="display:block">Perihal: ' + esc(t.topic || "—") + "</span>" +
+            (t.last_message ? '<span class="t-last" style="display:block">' + esc(t.last_message) + "</span>" : "") +
+            '<span class="t-meta"><span>💬 ' + (Number(t.msg_count) || 0) + ' pesan</span>' +
+            (!isNaN(lastTs) ? "<span>🕐 " + esc(fmtDateTime(lastTs)) + "</span>" : "") + "</span>" +
+            "</button>";
+        }).join("");
+        wrap.querySelectorAll("[data-thread]").forEach(function (b) {
+          b.addEventListener("click", function () { openThread(b.getAttribute("data-thread")); });
+        });
+      }
+      function openThread(id) {
+        S.openThreadId = id;
+        S.openThread = threadById(id);
+        S.openMsgs = [];
+        if (S.openThread) S.threadSeen[S.openThread.id] = Number(S.openThread.msg_count) || 0;
+        S.unseenChat = unreadChatCount(); updateBadges();
+        $("threadListWrap").classList.add("hidden");
+        $("threadDetail").classList.remove("hidden");
+        $("chatMsgs").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat percakapan…</div>';
+        renderThreadHead();
+        refreshOpenThread(true);
+      }
+      function closeThread() {
+        S.openThreadId = null; S.openThread = null; S.openMsgs = [];
+        S.chatAttach = null;
+        $("chatAttachInfo").classList.add("hidden");
+        renderThreadList();
+      }
+      function renderThreadHead() {
+        var t = S.openThread || threadById(S.openThreadId);
+        if (!t) return;
+        $("thName").textContent = t.buyer_name || "Pembeli";
+        $("thTopic").textContent = "Perihal: " + (t.topic || "—");
+        $("thStatus").innerHTML = threadStatusChip(t);
+      }
+      function refreshOpenThread(scrollAlways) {
+        if (!S.openThreadId || !sb) return Promise.resolve();
+        var id = S.openThreadId;
+        return sb.rpc("store_chat_owner_get_thread", { p_thread_id: id }).then(function (res) {
+          if (res.error || S.openThreadId !== id) return;
+          var d = res.data;
+          if (Array.isArray(d)) d = d[0];
+          if (!d) return;
+          if (d.thread) { S.openThread = d.thread; S.threadSeen[d.thread.id] = Number(d.thread.msg_count) || 0; }
+          S.openMsgs = (d.messages || []).map(rowToThreadMsg);
+          S.unseenChat = unreadChatCount(); updateBadges();
+          renderThreadDetail(scrollAlways);
+        }).catch(function () {});
+      }
+      function renderThreadDetail(scrollAlways) {
+        $("threadListWrap").classList.add("hidden");
+        $("threadDetail").classList.remove("hidden");
+        renderThreadHead();
+        var box = $("chatMsgs");
         var wasBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
-        if (!S.chat.length) { box.innerHTML = '<p style="color:var(--ink-2);text-align:center;margin:auto">Belum ada pesan.</p>'; return; }
-        box.innerHTML = S.chat.map(function (m) {
-          var isSeller = m.from === "seller";
+        if (!S.openMsgs.length) { box.innerHTML = '<p style="color:var(--ink-2);text-align:center;margin:auto">Belum ada pesan di percakapan ini.</p>'; return; }
+        var buyerName = (S.openThread && S.openThread.buyer_name) || "Pembeli";
+        box.innerHTML = S.openMsgs.map(function (m) {
+          var isOwner = m.from === "owner";
           var attach = "";
           if (m.fileName && m.fileData) {
             attach = m.fileIsImg
@@ -1577,30 +1734,57 @@
           } else if (m.fileName) {
             attach = '<span class="file-chip">📎 ' + esc(m.fileName) + "</span>";
           }
-          return '<div class="msg ' + (isSeller ? "seller" : "buyer") + '">' +
-            '<div class="m-name">' + esc(isSeller ? (S.settings ? S.settings.storeName : "Penjual") : (m.name || "Pembeli")) + "</div>" +
+          return '<div class="msg ' + (isOwner ? "seller" : "buyer") + '">' +
+            '<div class="m-name">' + esc(isOwner ? (S.settings ? S.settings.storeName : "Penjual") : (m.name || buyerName)) + "</div>" +
             (m.text ? "<div>" + esc(m.text) + "</div>" : "") + attach +
             '<div class="m-time">' + esc(fmtDateTime(m.ts)) + "</div></div>";
         }).join("");
-        if (wasBottom || S.currentView === "chat") box.scrollTop = box.scrollHeight;
+        if (scrollAlways || wasBottom) box.scrollTop = box.scrollHeight;
       }
       function sendChat(e) {
         e.preventDefault();
+        if (!S.openThreadId) { toast("Buka dulu salah satu percakapan untuk membalas.", "err"); return; }
         var text = $("chatInput").value.trim();
         var att = S.chatAttach;
         if (!text && !att) return;
-        var row = { sender: "seller", name: S.settings ? S.settings.storeName : "", message: text, file_url: null };
-        if (att) row.file_url = JSON.stringify({ name: att.name, data: att.data, isImg: att.isImg });
+        var fileUrl = att ? JSON.stringify({ name: att.name, data: att.data, isImg: att.isImg }) : null;
         var btn = $("chatSendBtn");
         btn.disabled = true;
-        sb.from("store_chat").insert(row).then(function (res) {
+        sb.rpc("store_chat_send_message", {
+          p_thread_id: S.openThreadId,
+          p_buyer_token: (S.openThread && S.openThread.buyer_token) || null,
+          p_sender: "owner",
+          p_name: S.settings ? S.settings.storeName : "",
+          p_message: text,
+          p_file_url: fileUrl
+        }).then(function (res) {
           btn.disabled = false;
           if (res.error) { toast("Gagal mengirim pesan: " + res.error.message, "err"); return; }
           $("chatInput").value = "";
           S.chatAttach = null;
           $("chatAttachInfo").classList.add("hidden");
-          loadAll(false);
+          refreshOpenThread(true);
+          loadThreads(false);
         });
+      }
+      function endThread() {
+        var t = S.openThread || threadById(S.openThreadId);
+        if (!t) return;
+        confirmModal("Akhiri Obrolan?",
+          "Obrolan dengan <b>" + esc(t.buyer_name || "Pembeli") + "</b> (perihal: " + esc(t.topic || "—") + ") akan <b>dihapus total</b> — utas dan semua pesannya hilang dan <b>tidak disimpan</b> di riwayat atau arsip mana pun. Pembeli pertama di antrian otomatis naik jadi aktif.",
+          "Ya, Akhiri & Hapus", "danger",
+          function (btn) {
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Mengakhiri…';
+            sb.rpc("store_chat_end_thread", { p_thread_id: t.id }).then(function (res) {
+              closeModal();
+              if (res.error) { toast("Gagal mengakhiri obrolan: " + res.error.message, "err"); return; }
+              delete S.threadSeen[t.id];
+              S.threads = S.threads.filter(function (x) { return String(x.id) !== String(t.id); });
+              closeThread();
+              toast("Obrolan dengan " + (t.buyer_name || "pembeli") + " sudah diakhiri dan dihapus.", "ok");
+              loadThreads(false);
+            }).catch(function (err) { closeModal(); toast("Gagal mengakhiri obrolan: " + (err.message || err), "err"); });
+          });
       }
 
       /* ================= INSTAL ================= */
@@ -1759,6 +1943,8 @@
         });
 
         /* Chat */
+        $("chatBackBtn").addEventListener("click", closeThread);
+        $("endThreadBtn").addEventListener("click", endThread);
         $("chatForm").addEventListener("submit", sendChat);
         $("chatAttachBtn").addEventListener("click", function () { $("chatFile").click(); });
         $("chatFile").addEventListener("change", function () {
