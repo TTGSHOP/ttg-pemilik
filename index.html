@@ -1188,7 +1188,8 @@
         if (!finalLocked) opts += '<option value="Dibatalkan">Dibatalkan…</option>';
         h += '<div class="detail-block"><h4>Status Pesanan</h4><div class="status-row"><div class="field"><label for="st-' + o.id + '">Ubah status (terkunci bertahap)</label>' +
           '<select class="input" id="st-' + o.id + '" data-status-sel ' + (finalLocked ? "disabled" : "") + ">" + opts + "</select></div>" +
-          (finalLocked ? "" : '<button class="btn ghost-danger" type="button" data-act="cancel">Batalkan Pesanan</button>') + "</div>" +
+          (finalLocked ? "" : '<button class="btn ghost-danger" type="button" data-act="cancel">Batalkan Pesanan</button>') +
+          '<button class="btn danger" type="button" data-act="delete">Hapus Pesanan</button>' + "</div>" +
           (finalLocked ? '<p style="font-size:12.5px;color:var(--ink-3);margin-top:7px">Status “' + esc(o.status) + '” bersifat final dan terkunci.</p>' : "") +
           (o.status === "Dibatalkan" && o.cancelReason ? "<p>Alasan batal: <b>" + esc(o.cancelReason) + "</b></p>" : "") +
           (isOverdue(o) ? '<p style="color:var(--red);font-weight:600;margin-top:7px">⏰ Pesanan ini sudah lewat batas bayar 1×24 jam dan belum lunas — boleh dibatalkan.</p>' : "") +
@@ -1294,6 +1295,7 @@
           return;
         }
         if (act === "cancel") { openCancelDialog(o); return; }
+        if (act === "delete") { openDeleteOrderDialog(o); return; }
         if (act === "delivery-upload") { openDeliveryDialog(o, false); return; }
         if (act === "revision-upload") { openDeliveryDialog(o, true); return; }
       }
@@ -1354,6 +1356,48 @@
           Promise.all(jobs).then(function () { closeModal(); toast("Pesanan " + o.no + " dibatalkan." + (o.kind === "thrifting" ? " Stok thrifting sudah dikembalikan." : ""), "ok"); rerenderOrderViews(); })
             .catch(function () { closeModal(); rerenderOrderViews(); });
         });
+      }
+      function openDeleteOrderDialog(o) {
+        var isThrift = o.kind === "thrifting";
+        var stockNote = "";
+        if (isThrift && !o.stockRestored) stockNote = " Stok barang thrifting di pesanan ini akan dikembalikan seperti saat pembatalan.";
+        else if (isThrift && o.stockRestored) stockNote = " Stok thrifting pesanan ini sudah dikembalikan sebelumnya, jadi tidak dikembalikan lagi.";
+        confirmModal(
+          "Hapus Pesanan " + (o.no || ""),
+          "Yakin ingin menghapus pesanan ini secara permanen?<br><br>Pesanan <b>" + esc(o.no || "-") + "</b> akan dihapus permanen dari database dan hilang dari daftar pesanan pemilik maupun Riwayat pembeli. Tindakan ini <b>tidak bisa dibatalkan</b>." + esc(stockNote),
+          "Ya, Hapus Permanen",
+          "danger",
+          function (btn) {
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menghapus…';
+            var jobs = [];
+            if (isThrift && !o.stockRestored) {
+              (o.items || []).forEach(function (it) {
+                var p = it.pid ? prodById(it.pid) : null;
+                if (!p && it.name) {
+                  for (var i = 0; i < S.products.length; i++) if (S.products[i].name === it.name) { p = S.products[i]; break; }
+                }
+                if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
+              });
+            }
+            Promise.all(jobs).then(function () {
+              var dbId = o._dbid || o.id;
+              return sb.from("store_orders").delete().eq("id", dbId);
+            }).then(function (res) {
+              if (res && res.error) throw res.error;
+              S.orders = S.orders.filter(function (x) { return x.id !== o.id; });
+              delete S.openOrders[o.id];
+              delete S.unseen[o.id];
+              delete S.knownOrderIds[o.id];
+              closeModal();
+              toast("Pesanan " + (o.no || "") + " dihapus permanen." + (isThrift && !o.stockRestored ? " Stok thrifting sudah dikembalikan." : ""), "ok");
+              rerenderOrderViews();
+            }).catch(function (e) {
+              closeModal();
+              if (e && e.message) toast("Gagal menghapus pesanan: " + e.message, "err");
+              rerenderOrderViews();
+            });
+          }
+        );
       }
       function genDeliveryCode() {
         var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", out = "";
