@@ -143,9 +143,11 @@
       .oc-buyer{margin-top:7px;font-weight:600}
       .oc-buyer span{color:var(--ink-2);font-weight:500}
       .oc-items{margin:9px 0 0;padding:0;list-style:none}
-      .oc-items li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}
+      .oc-items li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}
       .oc-items li:first-child{border-top:0}
-      .oc-items .it-name{min-width:0}
+      .oc-items .it-thumb{width:46px;height:46px;border-radius:9px;object-fit:cover;border:1px solid var(--line);background:#eef2f6;flex:none}
+      .oc-items span.it-thumb{display:block}
+      .oc-items .it-name{min-width:0;flex:1}
       .oc-items .it-price{font-weight:600;white-space:nowrap}
       .oc-totals{margin-top:9px;border-top:1px solid var(--line);padding-top:9px;font-size:13.5px}
       .oc-totals .tr{display:flex;justify-content:space-between;padding:2px 0;color:var(--ink-2)}
@@ -1053,11 +1055,24 @@
       }
 
       /* ================= DAFTAR PESANAN ================= */
+      function orderItemImg(it) {
+        if (!it) return "";
+        if (it.img) return imgURL(it.img);
+        var p = it.pid ? prodById(it.pid) : null;
+        if (!p && it.name) {
+          for (var i = 0; i < S.products.length; i++) if (S.products[i].name === it.name) { p = S.products[i]; break; }
+        }
+        return (p && p.img) ? imgURL(p.img) : "";
+      }
       function orderCardHtml(o, compact) {
         var isNew = !!S.unseen[o.id] && o.status !== "Dibatalkan";
         var items = (o.items || []).map(function (it) {
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
-          return "<li><span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</span><span class='it-price'>" + line + "</span></li>";
+          var img = orderItemImg(it);
+          var thumb = img
+            ? '<img class="it-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(it.name || "Item") + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />'
+            : '<span class="it-thumb" aria-hidden="true"></span>';
+          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
         var subtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
         var totals = '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(subtotal) + "</span></div>" +
