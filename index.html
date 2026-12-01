@@ -168,14 +168,20 @@
       .prod-tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:end}
       .prod-tools .field{margin:0}
       .prod-tools .f-search{flex:1;min-width:180px}
-      .prod-row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;display:flex;gap:13px;margin-bottom:10px;align-items:flex-start}
-      .prod-row img{width:74px;height:74px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:#eef2f6;flex:none}
-      .prod-row .p-main{flex:1;min-width:0}
-      .prod-row .p-name{font-weight:700;line-height:1.35}
-      .prod-row .p-meta{font-size:12.5px;color:var(--ink-2);margin-top:3px}
-      .prod-row .p-price{font-weight:800;color:var(--navy);margin-top:4px}
-      .prod-row .p-price.ask{color:var(--gold-strong)}
-      .prod-row .p-actions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+      .prod-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;align-items:start}
+      @media (min-width:700px){.prod-grid{grid-template-columns:repeat(3,1fr)}}
+      @media (min-width:1020px){.prod-grid{grid-template-columns:repeat(4,1fr)}}
+      .prod-grid>.empty-box,.prod-grid>.loading-box{grid-column:1/-1}
+      .prod-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+      .prod-card .p-thumb{width:100%;aspect-ratio:4/3;min-height:110px;object-fit:cover;display:block;background:#eef2f6;border-bottom:1px solid var(--line)}
+      .prod-card .p-thumb-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3);font-size:12px;font-weight:600;text-align:center;padding:10px}
+      .prod-card .p-main{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1}
+      .prod-card .p-name{font-weight:700;line-height:1.35;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      .prod-card .p-meta{font-size:12px;color:var(--ink-2);margin-top:3px}
+      .prod-card .p-price{font-weight:800;color:var(--navy);margin-top:5px;font-size:15px}
+      .prod-card .p-price.ask{color:var(--gold-strong)}
+      .prod-card .p-actions{display:flex;gap:7px;margin-top:auto;padding-top:10px}
+      .prod-card .p-actions .btn{flex:1}
       .img-preview{width:110px;height:110px;border-radius:12px;object-fit:cover;border:1px solid var(--line);background:#eef2f6}
       .logo-preview{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--gold-soft);background:#eef2f6}
 
@@ -397,7 +403,7 @@
             </div>
             <button class="btn gold" id="addProductBtn" type="button">+ Tambah Produk</button>
           </div>
-          <div id="productsList"></div>
+          <div id="productsList" class="prod-grid"></div>
         </section>
 
         <!-- ===== CHAT ===== -->
@@ -593,6 +599,16 @@
         if (!img) return "";
         if (img.indexOf("data:") === 0 || img.indexOf("http://") === 0 || img.indexOf("https://") === 0) return img;
         return BUYER_BASE + img;
+      }
+      var PROD_PH_ICON = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16.5 16 11.5 5.5 20"/></svg>';
+      function prodPlaceholderHTML() {
+        return '<div class="p-thumb p-thumb-ph">' + PROD_PH_ICON + "<span>Belum ada gambar</span></div>";
+      }
+      function prodImgErr(im) {
+        var d = document.createElement("div");
+        d.className = "p-thumb p-thumb-ph";
+        d.innerHTML = PROD_PH_ICON + "<span>Belum ada gambar</span>";
+        im.replaceWith(d);
       }
       function fileToDataURL(file, maxDim, quality) {
         return new Promise(function (resolve, reject) {
@@ -1469,15 +1485,17 @@
         if (!list.length) { $("productsList").innerHTML = '<div class="empty-box"><b>Tidak ada produk yang cocok</b>Coba kata kunci atau kategori lain.</div>'; return; }
         $("productsList").innerHTML = list.map(function (p) {
           var img = imgURL(p.img);
-          return '<div class="prod-row" data-pid="' + esc(p.id) + '">' +
-            (img ? '<img src="' + esc(img) + '" alt="Gambar ' + esc(p.name) + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />' : '<img alt="" style="visibility:hidden" />') +
+          var thumb = img
+            ? '<img class="p-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(p.name) + '" loading="lazy" onerror="prodImgErr(this)" />'
+            : prodPlaceholderHTML();
+          return '<div class="prod-card" data-pid="' + esc(p.id) + '">' + thumb +
             '<div class="p-main"><div class="p-name">' + esc(p.name) + "</div>" +
             '<div class="p-meta">' + (p.fisik ? "Thrifting" + (p.sub ? " · " + esc(p.sub) : "") + " · Stok: " + p.stock + " · Berat: " + p.weight + " kg" : "Jasa Online · Kategori: " + esc(p.cat)) + "</div>" +
             (p.price > 0 ? '<div class="p-price">' + rp(p.price) + "</div>" : '<div class="p-price ask">Tanya Harga</div>') +
             '<div class="p-actions"><button class="btn small" type="button" data-pact="edit">Edit</button>' +
             '<button class="btn small ghost-danger" type="button" data-pact="del">Hapus</button></div></div></div>';
         }).join("");
-        $("productsList").querySelectorAll(".prod-row").forEach(function (row) {
+        $("productsList").querySelectorAll(".prod-card").forEach(function (row) {
           var p = prodById(row.getAttribute("data-pid"));
           if (!p) return;
           row.querySelector('[data-pact="edit"]').addEventListener("click", function () { openProductForm(p); });
