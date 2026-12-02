@@ -13,7 +13,51 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script>
+      /* Library Supabase dimuat dari BEBERAPA gudang (CDN) secara berurutan.
+         Dulu hanya dari jsDelivr saja — kalau gudang itu gagal dijangkau,
+         library tidak pernah sampai dan aplikasi langsung mati
+         ("Tidak bisa terhubung ke server"). Sekarang: jsDelivr dicoba dulu;
+         kalau gagal, isinya kosong, atau terlalu lama, otomatis pindah ke
+         gudang berikutnya (unpkg, lalu cermin Fastly & Gcore dari jsDelivr).
+         Hasilnya disimpan sebagai janji di window.__supabaseReady — skrip
+         utama di bawah menunggu janji ini selesai sebelum menyambung. */
+      window.__loadSupabase = function () {
+        var CDNS = [
+          "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
+          "https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
+          "https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js",
+          "https://gcore.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"
+        ];
+        function hasLib() { return !!(window.supabase && window.supabase.createClient); }
+        function tryOne(idx) {
+          if (hasLib()) return Promise.resolve(true);
+          if (idx >= CDNS.length) return Promise.resolve(false);
+          return new Promise(function (resolve) {
+            var done = false;
+            var s = document.createElement("script");
+            s.src = CDNS[idx];
+            s.async = true;
+            var timer = setTimeout(function () { finish(false); }, 12000);
+            function finish(ok) {
+              if (done) return;
+              done = true;
+              clearTimeout(timer);
+              if (!ok) { try { s.remove(); } catch (e) {} }
+              resolve(ok);
+            }
+            s.onload = function () { finish(hasLib()); };
+            s.onerror = function () { finish(false); };
+            (document.head || document.documentElement).appendChild(s);
+          }).then(function (ok) {
+            if (ok) { window.__supabaseCdnUsed = CDNS[idx]; return true; }
+            return tryOne(idx + 1);
+          });
+        }
+        return tryOne(0);
+      };
+      window.__supabaseReady = window.__loadSupabase();
+    </script>
     <script>
       /* Posisi tampilan terakhir dibaca SEKARANG — sebelum tampilan pertama digambar —
          supaya hasil refresh langsung membuka posisi tersimpan, bukan posisi awal. */
@@ -607,7 +651,21 @@
       ];
 
       var sb = null;
-      try { sb = window.supabase.createClient(SB_URL, SB_ANON); } catch (e) { sb = null; }
+      /* Buat klien Supabase dari library yang dimuat pemuat cadangan di <head>.
+         Library bisa saja belum sampai saat skrip ini pertama jalan (gudang
+         pertama gagal, cadangan masih dimuat), jadi fungsi ini dipanggil lagi
+         setelah pemuat selesai — aplikasi tetap jalan walau jsDelivr gagal. */
+      function initSupabaseClient() {
+        if (sb) return true;
+        try {
+          if (window.supabase && window.supabase.createClient) {
+            sb = window.supabase.createClient(SB_URL, SB_ANON);
+            return !!sb;
+          }
+        } catch (e) { sb = null; }
+        return false;
+      }
+      initSupabaseClient();
 
       /* ================= STATE ================= */
       var S = {
@@ -2277,30 +2335,49 @@
       /* ================= MULAI ================= */
       document.addEventListener("DOMContentLoaded", function () {
         wireEvents();
-        if (!sb) {
-          clearBootGate();
-          loginMsg("Tidak bisa terhubung ke server. Periksa koneksi internet, lalu muat ulang halaman ini.");
-          return;
+        function startApp() {
+          sb.auth.onAuthStateChange(function (event, session) {
+            if (event === "PASSWORD_RECOVERY") {
+              $("loginView").classList.remove("hidden");
+              $("appView").classList.add("hidden");
+              clearBootGate();
+              $("loginForm").classList.add("hidden");
+              $("recoveryForm").classList.remove("hidden");
+              loginMsg("", "Buat kata sandi baru untuk akun pemilikmu.");
+              return;
+            }
+            if (event === "SIGNED_OUT") { if (S.user) exitApp(); return; }
+            if (session) guardSession(session);
+          });
+          sb.auth.getSession().then(function (res) {
+            if (res.data && res.data.session) guardSession(res.data.session);
+            /* Tidak ada sesi tersimpan: posisi yang diputuskan adalah layar login —
+               cabut layar penahan dan tampilkan login itu sekali, tanpa singgah ke mana-mana. */
+            else clearBootGate();
+          }).catch(function () { clearBootGate(); });
         }
-        sb.auth.onAuthStateChange(function (event, session) {
-          if (event === "PASSWORD_RECOVERY") {
-            $("loginView").classList.remove("hidden");
-            $("appView").classList.add("hidden");
-            clearBootGate();
-            $("loginForm").classList.add("hidden");
-            $("recoveryForm").classList.remove("hidden");
-            loginMsg("", "Buat kata sandi baru untuk akun pemilikmu.");
-            return;
-          }
-          if (event === "SIGNED_OUT") { if (S.user) exitApp(); return; }
-          if (session) guardSession(session);
-        });
-        sb.auth.getSession().then(function (res) {
-          if (res.data && res.data.session) guardSession(res.data.session);
-          /* Tidak ada sesi tersimpan: posisi yang diputuskan adalah layar login —
-             cabut layar penahan dan tampilkan login itu sekali, tanpa singgah ke mana-mana. */
-          else clearBootGate();
-        }).catch(function () { clearBootGate(); });
+        function failConnect() {
+          clearBootGate();
+          loginMsg("Tidak bisa terhubung ke server. Semua jalur cadangan sudah dicoba — periksa koneksi internet, lalu muat ulang halaman ini.");
+        }
+        if (initSupabaseClient()) { startApp(); return; }
+        /* Library belum sampai: tunggu pemuat cadangan di <head> selesai mencoba
+           semua gudang. Layar penahan tetap tampil selama menunggu, jadi tidak
+           ada kedipan ke pesan error selama cadangan masih berusaha. */
+        var ready = window.__supabaseReady;
+        if (ready && typeof ready.then === "function") {
+          ready.then(function (ok) {
+            if (ok && initSupabaseClient()) { startApp(); return; }
+            /* Satu putaran penuh gagal — coba sekali lagi dari gudang pertama
+               (mis. jaringan baru saja pulih), baru menyerah dengan pesan error. */
+            if (typeof window.__loadSupabase === "function") {
+              window.__loadSupabase().then(function (ok2) {
+                if (ok2 && initSupabaseClient()) startApp();
+                else failConnect();
+              });
+            } else failConnect();
+          });
+        } else failConnect();
       });
     </script>
   </body>
