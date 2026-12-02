@@ -672,7 +672,7 @@
         user: null, booted: false,
         products: [], orders: [], chat: [], settings: null,
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
-        threads: [], threadSeen: {}, seenLoaded: false, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
+        threads: [], threadSeen: {}, seenLoaded: false, seenRemoteJson: null, userMeta: null, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
         openOrders: {}, orderKind: "semua",
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
@@ -707,14 +707,22 @@
           return (parsed && typeof parsed === "object") ? parsed : null;
         } catch (e) { return null; }
       }
-      /* ---------- Catatan chat terbaca (tersimpan di perangkat) ----------
+      /* ---------- Catatan chat terbaca (tersimpan di perangkat DAN di akun) ----------
          threadSeen memetakan id utas -> jumlah pesan yang sudah dilihat pemilik.
          Dulu catatan ini hanya hidup di ingatan: setiap aplikasi dibuka,
          loadThreads mengatur ulang semua utas jadi "sudah terbaca", jadi pesan
          pembeli yang masuk saat aplikasi tertutup tidak pernah tampil sebagai
          belum dibaca. Sekarang catatan disimpan di perangkat ini dan dimuat
          lagi saat masuk, jadi lencana "belum dibaca" bertahan melewati
-         tutup-buka aplikasi dan hanya hilang bila utasnya benar-benar dibuka. */
+         tutup-buka aplikasi dan hanya hilang bila utasnya benar-benar dibuka.
+         Salinan kedua disimpan di metadata akun pemilik di server: penyimpanan
+         perangkat hanya hidup di satu peramban/konteks, jadi begitu aplikasi
+         dibuka dari konteks yang bersih (peramban lain, profil baru, konteks
+         pratinjau) catatan perangkat tampak kosong dan lencana yang sudah
+         dibaca MUNCUL LAGI setelah muat ulang — itulah sisa bug yang dilaporkan.
+         Metadata akun menempel pada akun pemilik itu sendiri, jadi saat masuk,
+         catatan dari akun digabung masuk (yang lebih besar menang) dan status
+         terbaca tetap hilang setelah muat ulang dari konteks mana pun. */
       var CHAT_SEEN_KEY = "ttg_pemilik_chat_seen_v1";
       function loadThreadSeen() {
         S.threadSeen = {};
@@ -731,6 +739,50 @@
       }
       function saveThreadSeen() {
         try { localStorage.setItem(CHAT_SEEN_KEY, JSON.stringify(S.threadSeen || {})); } catch (e) {}
+        persistRemoteThreadSeen();
+      }
+      /* Tulis catatan terbaca ke metadata akun pemilik (kunci chat_seen).
+         Hanya menulis bila isinya berubah sejak tulisan terakhir yang
+         diketahui, supaya polling berkala tidak membanjiri server. Kunci
+         metadata lain milik akun dipertahankan: salinan terakhirnya dibawa
+         serta dalam setiap tulisan. Gagal tulis tidak mengganggu aplikasi —
+         tulisan dicoba lagi pada perubahan berikutnya. */
+      function persistRemoteThreadSeen() {
+        if (!sb || !S.user) return;
+        var json = JSON.stringify(S.threadSeen || {});
+        if (json === S.seenRemoteJson) return;
+        S.seenRemoteJson = json;
+        var data = {};
+        var meta = S.userMeta || {};
+        Object.keys(meta).forEach(function (k) { data[k] = meta[k]; });
+        data.chat_seen = S.threadSeen || {};
+        try {
+          var p = sb.auth.updateUser({ data: data });
+          if (p && typeof p.then === "function") {
+            p.then(function (res) {
+              if (!res || res.error) { S.seenRemoteJson = null; return; }
+              S.userMeta = data;
+            }).catch(function () { S.seenRemoteJson = null; });
+          }
+        } catch (e) { S.seenRemoteJson = null; }
+      }
+      /* Gabung catatan terbaca dari metadata akun ke catatan perangkat.
+         Dipanggil saat masuk, sebelum data pertama dimuat. Bila akun sudah
+         punya catatan (walau kosong), pelacakan terbaca dianggap sudah
+         dimulai: garis awal "semua terbaca" TIDAK dibuat, supaya pesan yang
+         belum pernah dibuka tetap terhitung belum dibaca. */
+      function mergeRemoteThreadSeen(user) {
+        if (!user) return;
+        var meta = user.user_metadata || {};
+        S.userMeta = meta;
+        var remote = meta.chat_seen;
+        if (remote && typeof remote === "object" && !Array.isArray(remote)) {
+          Object.keys(remote).forEach(function (id) { raiseThreadSeen(id, remote[id]); });
+          S.seenLoaded = true;
+          S.seenRemoteJson = JSON.stringify(remote);
+          /* Hasil gabungan disimpan ke perangkat ini juga */
+          try { localStorage.setItem(CHAT_SEEN_KEY, JSON.stringify(S.threadSeen || {})); } catch (e) {}
+        }
       }
       /* Catatan terbaca hanya boleh NAIK, tidak pernah turun. Jumlah pesan sebuah
          utas datang dari beberapa RPC yang tidak selalu membawa angka yang sama:
@@ -1063,6 +1115,10 @@
         /* Muat catatan chat terbaca dari perangkat SEBELUM data pertama dimuat,
            supaya pesan yang masuk saat aplikasi tertutup tetap terhitung belum dibaca */
         loadThreadSeen();
+        /* Lalu gabung catatan dari metadata akun (sumber yang menempel pada
+           akun, bukan pada peramban) — inilah yang membuat status terbaca
+           tetap hilang setelah muat ulang walau penyimpanan perangkat kosong. */
+        mergeRemoteThreadSeen(user);
         /* 1) Putuskan & pasang posisi tersimpan ke DOM secara sinkron, SELAGI aplikasi
               masih tertahan layar penahan — belum ada frame aplikasi yang digambar. */
         applySavedViewState();
@@ -1107,7 +1163,7 @@
         S.user = null; S.booted = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {};
-        S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
+        S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
@@ -1211,6 +1267,13 @@
             if (ot) { raiseThreadSeen(ot.id, Number(ot.msg_count) || 0); S.openThread = ot; }
             else { S.openThreadId = null; S.openThread = null; S.openMsgs = []; }
           }
+          /* Buang catatan utas yang sudah tidak ada di server (sudah diakhiri
+             atau dihapus), supaya catatan di perangkat dan di akun tidak
+             menumpuk selamanya. Daftar dari server adalah daftar lengkap,
+             jadi id yang tidak ada di dalamnya memang sudah tidak berlaku. */
+          var aliveIds = {};
+          S.threads.forEach(function (t) { aliveIds[t.id] = 1; });
+          Object.keys(S.threadSeen).forEach(function (id) { if (!aliveIds[id]) delete S.threadSeen[id]; });
           saveThreadSeen();
           S.unseenChat = unreadChatCount();
           if (!first && S.unseenChat > prevUnread && S.currentView !== "chat") {
@@ -2026,7 +2089,7 @@
               S.settings = null; S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {};
               /* Data diganti total oleh cadangan: catatan chat terbaca lama dibuang,
                  garis awal "sudah terbaca" dibuat ulang dari data hasil pulihan. */
-              S.threadSeen = {}; S.seenLoaded = false;
+              S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null;
               try { localStorage.removeItem(CHAT_SEEN_KEY); } catch (e) {}
               return loadAll(true);
             }).catch(function (e) {
