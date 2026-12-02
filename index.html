@@ -2023,12 +2023,12 @@
         L.push(csvCell("PESANAN LUNAS (masuk omzet)"));
         L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
         r.paid.forEach(function (x) { L.push([x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total].map(csvCell).join(",")); });
-        L.push(["", "", "", "", "", "", csvCell("TOTAL OMZET"), "", "", r.omzet].join(","));
+        L.push(["", "", "", "", "", "", "", "", csvCell("TOTAL OMZET"), r.omzet].join(","));
         L.push("");
         L.push(csvCell("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)"));
         L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
         r.pending.forEach(function (x) { L.push([x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total].map(csvCell).join(",")); });
-        L.push(["", "", "", "", "", "", csvCell("TOTAL MENUNGGU"), "", "", r.pendingTotal].join(","));
+        L.push(["", "", "", "", "", "", "", "", csvCell("TOTAL MENUNGGU"), r.pendingTotal].join(","));
         return "\uFEFF" + L.join("\r\n");
       }
       /* ---------- XLSX asli: berkas .xlsx adalah ZIP berisi XML (SpreadsheetML).
@@ -2071,51 +2071,82 @@
         return new Blob(chunks, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       }
       function colName(i) { var s = ""; i++; while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
-      function xlsxSheetXML(rows) {
-        /* Sel: string | number | { v, bold:true }. Angka ditulis sebagai sel
-           numerik asli (bisa dijumlah di Excel), teks sebagai inline string. */
-        var widths = [12, 16, 22, 13, 44, 14, 16, 12, 10, 13];
+      function xlsxSheetXML(rows, merges, freezeRows) {
+        /* Sel: string | number | { v, s } — s = indeks gaya di styles.xml
+           (lihat buildReportXLSX). Angka ditulis sebagai sel numerik asli
+           bergaya format "Rp"#,##0: tampil sebagai Rupiah di Excel dan tetap
+           bisa dijumlah. Teks sebagai inline string. Baris boleh berupa
+           { cells:[...], ht:tinggi } untuk mengatur tinggi baris. */
+        var widths = [11, 13, 18, 13, 30, 13, 15, 13, 11, 13];
         var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
-          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>'];
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'];
+        if (freezeRows) out.push('<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + freezeRows + '" topLeftCell="A' + (freezeRows + 1) + '" activePane="bottom" state="frozen"/><selection pane="bottom" activeCell="A' + (freezeRows + 1) + '" sqref="A' + (freezeRows + 1) + '"/></sheetView></sheetViews>');
+        out.push("<cols>");
         widths.forEach(function (wd, i) { out.push('<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + wd + '" customWidth="1"/>'); });
         out.push("</cols><sheetData>");
         rows.forEach(function (row, ri) {
           if (!row) { out.push('<row r="' + (ri + 1) + '"/>'); return; }
+          var cellsArr = Array.isArray(row) ? row : row.cells;
+          var ht = Array.isArray(row) ? null : row.ht;
           var cells = "";
-          row.forEach(function (cell, ci) {
-            if (cell === null || cell === undefined || cell === "") return;
-            var bold = typeof cell === "object";
-            var v = bold ? cell.v : cell;
-            var st = bold ? ' s="1"' : "";
+          cellsArr.forEach(function (cell, ci) {
+            if (cell === null || cell === undefined) return;
+            var isObj = typeof cell === "object";
+            var v = isObj ? cell.v : cell;
+            if (v === null || v === undefined) return;
+            var st = isObj ? ' s="' + (cell.s != null ? cell.s : 1) + '"' : "";
             var ref = colName(ci) + (ri + 1);
             if (typeof v === "number") cells += '<c r="' + ref + '"' + st + "><v>" + v + "</v></c>";
+            else if (v === "") cells += '<c r="' + ref + '"' + st + "/>";
             else cells += '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + esc(v) + "</t></is></c>";
           });
-          out.push('<row r="' + (ri + 1) + '">' + cells + "</row>");
+          out.push('<row r="' + (ri + 1) + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : "") + ">" + cells + "</row>");
         });
-        out.push("</sheetData></worksheet>");
+        out.push("</sheetData>");
+        if (merges && merges.length) {
+          out.push('<mergeCells count="' + merges.length + '">');
+          merges.forEach(function (mg) { out.push('<mergeCell ref="' + mg + '"/>'); });
+          out.push("</mergeCells>");
+        }
+        out.push('<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>');
         return out.join("");
       }
       function buildReportXLSX(key) {
         var r = reportRows(key);
-        var B = function (v) { return { v: v, bold: true }; };
-        var head = ["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(B);
-        function xrow(x) { return [x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total]; }
-        var rows = [];
-        rows.push([B("Laporan Pembukuan TTG — " + monthLabel(key))]);
-        rows.push(["Omzet (Sudah Bayar saja)", r.omzet]);
-        rows.push(["Pesanan lunas", r.paid.length, "Selesai", r.selesai]);
-        rows.push(["Menunggu pembayaran (belum dihitung omzet)", r.pending.length, "Nominal", r.pendingTotal]);
+        /* Indeks gaya (cellXfs di styles.xml): 0 polos · 1 tebal · 2 judul ·
+           3 judul bagian · 4 kepala tabel · 5 sel · 6 sel bungkus teks ·
+           7 uang · 8 label total · 9 uang total · 10 uang polos ·
+           11 uang tebal polos · 12 catatan miring · 13 isian baris total. */
+        function C(v, s) { return { v: v, s: s }; }
+        var head = ["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(function (h) { return C(h, 4); });
+        function xrow(x) {
+          return [C(x.tanggal, 5), C(x.no, 5), C(x.pembeli, 6), C(x.jenis, 5), C(x.item, 6), C(x.status, 5), C(x.bayar, 5), C(x.subtotal, 7), C(x.ongkir, 7), C(x.total, 7)];
+        }
+        function totalRow(label, val) {
+          var row = [];
+          for (var i = 0; i < 7; i++) row.push(C("", 13));
+          row.push(C(label, 8)); row.push(C("", 13)); row.push(C(val, 9));
+          return row;
+        }
+        var rows = [], merges = [];
+        function addRow(row) { rows.push(row); return rows.length; }
+        function addMerged(row, fromCol, toCol) { var n = addRow(row); merges.push(fromCol + n + ":" + toCol + n); return n; }
+        addMerged({ cells: [C("Laporan Pembukuan TTG — " + monthLabel(key), 2)], ht: 26 }, "A", "J");
+        addMerged([C("Omzet (Sudah Bayar saja)", 1), "", "", C(r.omzet, 11)], "A", "C");
+        addMerged([C("Pesanan lunas", 1), "", "", r.paid.length, C("Selesai", 1), r.selesai], "A", "C");
+        addMerged([C("Menunggu pembayaran (belum dihitung omzet)", 1), "", "", r.pending.length, C("Nominal", 1), C(r.pendingTotal, 10)], "A", "C");
         rows.push(null);
-        rows.push([B("PESANAN LUNAS (masuk omzet)")]);
-        rows.push(head);
-        r.paid.forEach(function (x) { rows.push(xrow(x)); });
-        rows.push(["", "", "", "", "", "", B("TOTAL OMZET"), "", "", B(r.omzet)]);
+        function addTable(section, list, totalLabel, totalVal, emptyNote) {
+          addMerged({ cells: [C(section, 3)], ht: 20 }, "A", "J");
+          addRow({ cells: head, ht: 28 });
+          list.forEach(function (x) { addRow(xrow(x)); });
+          if (!list.length) addMerged([C(emptyNote, 12)], "A", "J");
+          var tn = addRow(totalRow(totalLabel, totalVal));
+          merges.push("H" + tn + ":I" + tn);
+        }
+        addTable("PESANAN LUNAS (masuk omzet)", r.paid, "TOTAL OMZET", r.omzet, "Belum ada pesanan lunas di bulan ini.");
         rows.push(null);
-        rows.push([B("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)")]);
-        rows.push(head);
-        r.pending.forEach(function (x) { rows.push(xrow(x)); });
-        rows.push(["", "", "", "", "", "", B("TOTAL MENUNGGU"), "", "", B(r.pendingTotal)]);
+        addTable("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)", r.pending, "TOTAL MENUNGGU", r.pendingTotal, "Tidak ada pesanan menunggu pembayaran di bulan ini.");
         var sheetName = monthLabel(key).replace(/[\[\]:*?\/\\]/g, "").slice(0, 31) || "Laporan";
         var enc = new TextEncoder();
         function part(name, xml) { return { name: name, data: enc.encode(xml) }; }
@@ -2124,8 +2155,8 @@
           part("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
           part("xl/workbook.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + esc(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'),
           part("xl/_rels/workbook.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
-          part("xl/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'),
-          part("xl/worksheets/sheet1.xml", xlsxSheetXML(rows))
+          part("xl/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0"/></numFmts><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF143D63"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><i/><sz val="11"/><color rgb="FF71808F"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF143D63"/><bgColor rgb="FF143D63"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E2EC"/><bgColor rgb="FFD9E2EC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor rgb="FFFFF2CC"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB9C6D4"/></left><right style="thin"><color rgb="FFB9C6D4"/></right><top style="thin"><color rgb="FFB9C6D4"/></top><bottom style="thin"><color rgb="FFB9C6D4"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="1" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="164" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1"/></cellXfs></styleSheet>'),
+          part("xl/worksheets/sheet1.xml", xlsxSheetXML(rows, merges, 6))
         ]);
       }
       function downloadReport(key, kind) {
