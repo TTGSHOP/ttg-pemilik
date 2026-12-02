@@ -732,6 +732,21 @@
       function saveThreadSeen() {
         try { localStorage.setItem(CHAT_SEEN_KEY, JSON.stringify(S.threadSeen || {})); } catch (e) {}
       }
+      /* Catatan terbaca hanya boleh NAIK, tidak pernah turun. Jumlah pesan sebuah
+         utas datang dari beberapa RPC yang tidak selalu membawa angka yang sama:
+         daftar utas punya msg_count hasil hitungan server, sedangkan utas dari
+         RPC detail bisa saja tidak membawa msg_count sama sekali. Menulis angka
+         yang lebih kecil (apalagi 0 hasil dari field yang tidak ada) menimpa
+         catatan yang benar — akibatnya lencana di baris percakapan tidak mau
+         hilang walau utasnya sudah dibuka, dan tetap begitu setelah aplikasi
+         dimuat ulang karena catatan rusaknya ikut tersimpan di perangkat. */
+      function raiseThreadSeen(id, count) {
+        if (id == null) return;
+        var c = Number(count);
+        if (!isFinite(c) || c < 0) return;
+        var cur = Number(S.threadSeen[id]) || 0;
+        if (c > cur) S.threadSeen[id] = c;
+      }
       /* Terapkan posisi tersimpan ke DOM secara sinkron: tab aktif, section yang tampil,
          tab Jasa/Thrifting, chip sub-kategori, filter, dan detail chat. Fungsi ini TIDAK
          memuat data dan TIDAK menggambar ulang daftar — murni mengatur tampilan, jadi
@@ -1193,7 +1208,7 @@
           /* Utas yang sedang dibuka dianggap terbaca */
           if (S.openThreadId) {
             var ot = threadById(S.openThreadId);
-            if (ot) { S.threadSeen[ot.id] = Number(ot.msg_count) || 0; S.openThread = ot; }
+            if (ot) { raiseThreadSeen(ot.id, Number(ot.msg_count) || 0); S.openThread = ot; }
             else { S.openThreadId = null; S.openThread = null; S.openMsgs = []; }
           }
           saveThreadSeen();
@@ -2067,7 +2082,7 @@
         saveViewState();
         S.openThread = threadById(id);
         S.openMsgs = [];
-        if (S.openThread) S.threadSeen[S.openThread.id] = Number(S.openThread.msg_count) || 0;
+        if (S.openThread) raiseThreadSeen(S.openThread.id, Number(S.openThread.msg_count) || 0);
         saveThreadSeen();
         S.unseenChat = unreadChatCount(); updateBadges();
         $("threadListWrap").classList.add("hidden");
@@ -2098,7 +2113,20 @@
           var d = res.data;
           if (Array.isArray(d)) d = d[0];
           if (!d) return;
-          if (d.thread) { S.openThread = d.thread; S.threadSeen[d.thread.id] = Number(d.thread.msg_count) || 0; saveThreadSeen(); }
+          if (d.thread) {
+            S.openThread = d.thread;
+            /* Utas yang sedang tampil sudah terbaca sampai pesan terakhirnya.
+               Tandai dari msg_count DAFTAR utas (sumber yang sama dengan yang
+               dipakai lencana per-percakapan), bukan dari msg_count RPC detail:
+               RPC detail tidak selalu membawa field itu, dan menulis
+               Number(undefined) || 0 = 0 menghapus catatan terbaca yang benar —
+               itulah yang membuat lencana di baris percakapan tidak mau hilang
+               walau utasnya sudah dibuka dan aplikasi dimuat ulang. */
+            var lt = threadById(d.thread.id);
+            if (lt) raiseThreadSeen(lt.id, Number(lt.msg_count) || 0);
+            else if (d.thread.msg_count != null) raiseThreadSeen(d.thread.id, Number(d.thread.msg_count));
+            saveThreadSeen();
+          }
           S.openMsgs = (d.messages || []).map(rowToThreadMsg);
           S.unseenChat = unreadChatCount(); updateBadges();
           renderThreadDetail(scrollAlways);
