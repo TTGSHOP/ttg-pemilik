@@ -334,6 +334,29 @@
       @keyframes rot{to{transform:rotate(360deg)}}
       .loading-box{text-align:center;padding:44px 16px;color:var(--ink-2)}
 
+      /* ---------- Laporan / pembukuan ---------- */
+      .rep-month-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+      .rep-month-row .field{margin:0;flex:1;min-width:190px}
+      .rep-dl{display:flex;gap:8px;flex-wrap:wrap}
+      .rep-note{background:var(--gold-soft);border:1px solid var(--gold);border-radius:12px;padding:12px 14px;font-size:13.5px;color:var(--ink);margin-bottom:16px}
+      .rep-note b{color:var(--gold-strong)}
+      .chart-wrap{width:100%;overflow:hidden}
+      .chart-wrap svg{width:100%;height:auto;display:block}
+      .top-prod-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+      .top-prod-row:first-of-type{border-top:0}
+      .top-prod-rank{width:28px;height:28px;border-radius:50%;background:var(--navy-soft);color:var(--navy);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+      .top-prod-row .tp-main{flex:1;min-width:0}
+      .top-prod-row .tp-name{font-weight:700;font-size:14px}
+      .top-prod-row .tp-sub{font-size:12.5px;color:var(--ink-3)}
+      .top-prod-row .tp-rev{font-weight:800;color:var(--navy);white-space:nowrap}
+      .month-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+      .month-card .mc-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+      .month-card .mc-name{font-weight:800;color:var(--navy);font-size:16.5px}
+      .month-card .mc-omzet{margin-left:auto;font-weight:800;color:var(--navy);font-size:17px}
+      .month-card .mc-stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:7px;font-size:13px;color:var(--ink-2)}
+      .month-card .mc-stats b{color:var(--ink)}
+      .month-card .mc-dl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
       /* ---------- Gerbang muat awal (anti loncat saat refresh) ----------
          Selama class "booting" masih terpasang, login & aplikasi disembunyikan dan
          hanya layar penahan netral ini yang terlihat. Class dicabut SEKALI saja,
@@ -410,6 +433,7 @@
         <div class="tabbar-in">
           <button class="tab active" data-view="dashboard" type="button">Dashboard</button>
           <button class="tab" data-view="orders" type="button">Pesanan<span class="bdg hidden" id="bdgOrders">0</span></button>
+          <button class="tab" data-view="laporan" type="button">Laporan</button>
           <button class="tab" data-view="products" type="button">Produk</button>
           <button class="tab" data-view="chat" type="button">Live Chat<span class="bdg hidden" id="bdgChat">0</span></button>
           <button class="tab" data-view="settings" type="button">Pengaturan</button>
@@ -493,6 +517,48 @@
           </div>
           <div id="ordersList"></div>
           <div id="ordersPager" class="pager"></div>
+        </section>
+
+        <!-- ===== LAPORAN ===== -->
+        <section id="view-laporan" class="hidden">
+          <h2 class="view-title">Laporan &amp; Pembukuan</h2>
+          <p class="view-sub">Pembukuan per bulan dari pesanan toko. <b>Omzet hanya menghitung pesanan Sudah Bayar</b> — itu uang yang benar-benar masuk. Pesanan belum bayar dicatat terpisah sebagai Menunggu Pembayaran (buat follow-up pembeli), bukan pemasukan. Pesanan yang dibatalkan atau lewat batas bayar 1×24 jam tanpa membayar tidak masuk pembukuan sama sekali.</p>
+
+          <div class="rep-month-row">
+            <div class="field">
+              <label for="repMonthSel">Bulan laporan</label>
+              <select class="input" id="repMonthSel"></select>
+            </div>
+            <div class="rep-dl">
+              <button class="btn gold" type="button" id="repDlExcel">⬇ Unduh Excel</button>
+              <button class="btn" type="button" id="repDlCsv">⬇ Unduh CSV</button>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:var(--ink-3);margin:-6px 0 14px">Unduhan selalu berisi laporan <b>sebulan penuh</b> untuk bulan yang dipilih — tampilan Hari/Minggu/Bulan di bawah hanya mengubah cara statistik ditampilkan.</p>
+
+          <div class="stat-grid" id="repStats"></div>
+
+          <div class="panel">
+            <h3>Statistik Penjualan</h3>
+            <p class="p-sub">Grafik omzet (pesanan Sudah Bayar saja). Ganti tampilan per hari, per minggu, atau per bulan — unduhannya tetap per bulan.</p>
+            <div class="seg" id="repGranSeg" role="tablist" aria-label="Tampilan laporan">
+              <button type="button" data-gran="hari" class="active">Hari</button>
+              <button type="button" data-gran="minggu">Minggu</button>
+              <button type="button" data-gran="bulan">Bulan</button>
+            </div>
+            <div class="chart-wrap" id="repChart"></div>
+            <div id="repChartNote" style="font-size:12.5px;color:var(--ink-3);margin-top:8px"></div>
+          </div>
+
+          <div class="panel">
+            <h3>Produk Terlaris Bulan Ini</h3>
+            <p class="p-sub">Dari pesanan Sudah Bayar pada bulan yang dipilih di atas.</p>
+            <div id="repTopProducts"></div>
+          </div>
+
+          <h3 style="color:var(--navy);font-size:16.5px;margin:20px 0 4px">Hasil per Bulan</h3>
+          <p style="color:var(--ink-2);font-size:13.5px;margin:0 0 12px">Ringkasan tiap bulan — ketuk tombol unduh di bulan yang kamu mau untuk mengambil file pembukuannya.</p>
+          <div id="repMonthList"></div>
         </section>
 
         <!-- ===== PRODUCTS ===== -->
@@ -696,6 +762,7 @@
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
         threads: [], threadSeen: {}, seenLoaded: false, seenRemoteJson: null, userMeta: null, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
         openOrders: {}, orderKind: "semua", orderTab: "aktif", orderPage: 1,
+        reportMonth: "", reportGran: "hari",
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
         pendingLogo: null, chatAttach: null,
@@ -713,6 +780,8 @@
             orderKind: S.orderKind,
             orderTab: S.orderTab,
             orderPage: S.orderPage,
+            reportMonth: S.reportMonth,
+            reportGran: S.reportGran,
             openOrders: Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; }),
             openThreadId: S.openThreadId || null,
             orderStage: (document.getElementById("orderStageFilter") ? document.getElementById("orderStageFilter").value : "semua"),
@@ -829,7 +898,7 @@
          aman dipanggil sebelum aplikasi ditampilkan pertama kali. */
       function applyViewToDom() {
         var name = S.currentView || "dashboard";
-        ["dashboard", "orders", "products", "chat", "settings"].forEach(function (v) {
+        ["dashboard", "orders", "laporan", "products", "chat", "settings"].forEach(function (v) {
           var sec = $("view-" + v);
           if (sec) sec.classList.toggle("hidden", v !== name);
         });
@@ -844,6 +913,9 @@
         });
         document.querySelectorAll("#prodKindSeg button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-pkind") === S.prodKind);
+        });
+        document.querySelectorAll("#repGranSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-gran") === S.reportGran);
         });
         var chips = $("prodSubChips");
         if (chips) {
@@ -873,7 +945,9 @@
       function applySavedViewState() {
         var st = loadViewState();
         if (!st) return;
-        if (["dashboard", "orders", "products", "chat", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (["dashboard", "orders", "laporan", "products", "chat", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (typeof st.reportMonth === "string" && /^\d{4}-\d{2}$/.test(st.reportMonth)) S.reportMonth = st.reportMonth;
+        if (["hari", "minggu", "bulan"].indexOf(st.reportGran) >= 0) S.reportGran = st.reportGran;
         if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
         if (typeof st.prodSub === "string" && st.prodSub) S.prodSub = st.prodSub;
         if (["semua", "jasa", "thrifting"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
@@ -1361,6 +1435,7 @@
           loadThreads(false);
           if (S.openThreadId) { var box = $("chatMsgs"); box.scrollTop = box.scrollHeight; }
         }
+        if (name === "laporan") renderReport();
         if (name === "settings" && typeof updateInstallVisibility === "function") updateInstallVisibility();
         window.scrollTo({ top: 0 });
       }
@@ -1372,7 +1447,7 @@
         $("bdgChat").classList.toggle("hidden", S.unseenChat === 0);
       }
       function renderAll() {
-        renderDashboard(); renderOrders(); renderProducts(); renderChat(); updateBadges();
+        renderDashboard(); renderOrders(); renderReport(); renderProducts(); renderChat(); updateBadges();
       }
 
       /* ================= STATUS & PEMBAYARAN ================= */
@@ -1728,6 +1803,242 @@
 
       /* ================= AKSI PESANAN ================= */
       function rerenderOrderViews() { renderDashboard(); renderOrders(); updateBadges(); }
+
+      /* ================= LAPORAN & PEMBUKUAN =================
+         Aturan pembukuan (disepakati pemilik):
+         - OMZET hanya dari pesanan "Sudah Bayar" dan tidak Dibatalkan — uang yang benar-benar masuk.
+         - Pesanan belum bayar (Belum Bayar / Menunggu Verifikasi) dicatat TERPISAH sebagai
+           "Menunggu Pembayaran" untuk follow-up — bukan pemasukan.
+         - Pesanan Dibatalkan, sudah Dikembalikan, atau lewat batas bayar 1×24 jam tanpa
+           membayar TIDAK masuk pembukuan sama sekali.
+         - Unduhan selalu per 1 bulan penuh; tab Hari/Minggu/Bulan hanya mengubah tampilan. */
+      var MONTH_NAMES = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+      function monthKeyOf(ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+      function monthLabel(key) {
+        var p = String(key || "").split("-");
+        var m = MONTH_NAMES[Number(p[1]) - 1];
+        return m ? (m + " " + p[0]) : String(key || "");
+      }
+      function isPaidOrder(o) { return o.payStatus === "Sudah Bayar" && o.status !== "Dibatalkan"; }
+      function isPendingOrder(o) {
+        if (o.status === "Dibatalkan" || o.payStatus === "Sudah Bayar" || o.payStatus === "Dikembalikan") return false;
+        return !isOverdue(o);
+      }
+      function reportMonths() {
+        var set = {}, now = new Date();
+        set[monthKeyOf(now.getTime())] = 1;
+        S.orders.forEach(function (o) { set[monthKeyOf(o.created || Date.now())] = 1; });
+        return Object.keys(set).sort().reverse();
+      }
+      function monthOrders(key) {
+        var paid = [], pending = [], selesai = 0;
+        S.orders.forEach(function (o) {
+          if (monthKeyOf(o.created || Date.now()) !== key) return;
+          if (isPaidOrder(o)) { paid.push(o); if (o.status === "Selesai") selesai++; }
+          else if (isPendingOrder(o)) pending.push(o);
+        });
+        paid.sort(function (a, b) { return (a.created || 0) - (b.created || 0); });
+        pending.sort(function (a, b) { return (a.created || 0) - (b.created || 0); });
+        return { paid: paid, pending: pending, selesai: selesai };
+      }
+      function sumTotal(list) { return list.reduce(function (s, o) { return s + (Number(o.total) || 0); }, 0); }
+      function rpShort(n) {
+        n = Number(n) || 0;
+        if (n >= 1000000) return "Rp" + (Math.round(n / 100000) / 10).toLocaleString("id-ID") + " jt";
+        if (n >= 1000) return "Rp" + Math.round(n / 1000) + " rb";
+        return rp(n);
+      }
+      /* Grafik batang SVG: skala selalu mulai dari nol, domain dihitung dari data. */
+      function barChartSVG(data, showValues) {
+        var W = 720, H = 252, padL = 64, padR = 10, padT = showValues ? 26 : 12, padB = 30;
+        var plotW = W - padL - padR, plotH = H - padT - padB;
+        var max = 0;
+        data.forEach(function (d) { if (d.value > max) max = d.value; });
+        var axisMax = max > 0 ? niceCeil(max) : 100000;
+        var ticks = [0, 0.25, 0.5, 0.75, 1];
+        var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Grafik batang omzet">';
+        ticks.forEach(function (t) {
+          var y = padT + plotH - t * plotH;
+          var v = Math.round(axisMax * t);
+          s += '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#dde4ec" stroke-width="1"/>' +
+            '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#71808f">' + esc(rpShort(v)) + "</text>";
+        });
+        var n = data.length, slot = plotW / Math.max(n, 1), bw = Math.min(46, slot * 0.62);
+        data.forEach(function (d, i) {
+          var cx = padL + slot * i + slot / 2;
+          var bh = axisMax > 0 ? (d.value / axisMax) * plotH : 0;
+          var y = padT + plotH - bh;
+          s += "<title>" + esc(d.label + ": " + rp(d.value)) + "</title>";
+          if (d.value > 0) s += '<rect x="' + (cx - bw / 2) + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="4" fill="#143d63"><title>' + esc(d.label + ": " + rp(d.value)) + "</title></rect>";
+          else s += '<rect x="' + (cx - bw / 2) + '" y="' + (padT + plotH - 2) + '" width="' + bw + '" height="2" fill="#c9d4e0"><title>' + esc(d.label + ": " + rp(0)) + "</title></rect>";
+          if (showValues && d.value > 0) s += '<text x="' + cx + '" y="' + (y - 6) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0d2a47">' + esc(rpShort(d.value)) + "</text>";
+          s += '<text x="' + cx + '" y="' + (padT + plotH + 19) + '" text-anchor="middle" font-size="11" fill="#46586b">' + esc(d.xLabel) + "</text>";
+        });
+        s += '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#b9c6d4" stroke-width="1.5"/>';
+        return s + "</svg>";
+      }
+      function niceCeil(v) {
+        var pow = Math.pow(10, Math.floor(Math.log10(v)));
+        var m = v / pow;
+        var step = m <= 1 ? 1 : (m <= 2 ? 2 : (m <= 2.5 ? 2.5 : (m <= 5 ? 5 : 10)));
+        return step * pow;
+      }
+      function reportSeries(key) {
+        var parts = key.split("-"), y = Number(parts[0]), m = Number(parts[1]) - 1;
+        var daysInMonth = new Date(y, m + 1, 0).getDate();
+        var paid = monthOrders(key).paid;
+        if (S.reportGran === "minggu") {
+          var weeks = [], labels = ["1–7", "8–14", "15–21", "22–28", "29–" + daysInMonth];
+          for (var w = 0; w < 5; w++) {
+            if (w === 4 && daysInMonth <= 28) break;
+            weeks.push({ label: "Minggu " + (w + 1) + " (" + labels[w] + " " + MONTH_NAMES[m] + ")", xLabel: "Mgg " + (w + 1), value: 0 });
+          }
+          paid.forEach(function (o) {
+            var d = new Date(o.created).getDate();
+            var idx = Math.min(4, Math.floor((d - 1) / 7));
+            if (weeks[idx]) weeks[idx].value += Number(o.total) || 0;
+          });
+          return { data: weeks, showValues: true, note: "Omzet per minggu di bulan " + monthLabel(key) + " (minggu dihitung per tanggal: 1–7, 8–14, 15–21, 22–28, 29–akhir bulan)." };
+        }
+        if (S.reportGran === "bulan") {
+          var out = [];
+          for (var k = 5; k >= 0; k--) {
+            var dt = new Date(y, m - k, 1);
+            var kk = monthKeyOf(dt.getTime());
+            out.push({ label: monthLabel(kk), xLabel: MONTH_NAMES[dt.getMonth()].slice(0, 3) + " " + String(dt.getFullYear()).slice(2), value: sumTotal(monthOrders(kk).paid) });
+          }
+          return { data: out, showValues: true, note: "Omzet per bulan untuk 6 bulan terakhir, berakhir di " + monthLabel(key) + "." };
+        }
+        var days = [];
+        for (var d = 1; d <= daysInMonth; d++) days.push({ label: d + " " + MONTH_NAMES[m] + " " + y, xLabel: String(d), value: 0 });
+        paid.forEach(function (o) { var dd = new Date(o.created).getDate(); if (days[dd - 1]) days[dd - 1].value += Number(o.total) || 0; });
+        return { data: days, showValues: false, note: "Omzet per hari di bulan " + monthLabel(key) + ". Arahkan kursor / tahan batang untuk melihat nilai persisnya." };
+      }
+      function renderReport() {
+        var sel = $("repMonthSel");
+        if (!sel) return;
+        var months = reportMonths();
+        if (!S.reportMonth || months.indexOf(S.reportMonth) < 0) S.reportMonth = months[0];
+        sel.innerHTML = months.map(function (k) { return '<option value="' + k + '"' + (k === S.reportMonth ? " selected" : "") + ">" + esc(monthLabel(k)) + "</option>"; }).join("");
+        document.querySelectorAll("#repGranSeg button").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-gran") === S.reportGran); });
+
+        var key = S.reportMonth;
+        var mo = monthOrders(key);
+        var omzet = sumTotal(mo.paid);
+        var parts = key.split("-"), y = Number(parts[0]), m = Number(parts[1]) - 1;
+        var daysInMonth = new Date(y, m + 1, 0).getDate();
+        var now = new Date();
+        var elapsed = (now.getFullYear() === y && now.getMonth() === m) ? now.getDate() : daysInMonth;
+        var avg = elapsed > 0 ? Math.round(omzet / elapsed) : 0;
+        var pendingTotal = sumTotal(mo.pending);
+        $("repStats").innerHTML =
+          '<div class="stat"><div class="s-label">Omzet ' + esc(monthLabel(key)) + '</div><div class="s-value">' + esc(rp(omzet)) + '</div><div class="s-note">dari ' + mo.paid.length + ' pesanan Sudah Bayar</div></div>' +
+          '<div class="stat"><div class="s-label">Rata-rata Omzet / Hari</div><div class="s-value">' + esc(rp(avg)) + '</div><div class="s-note">dihitung dari ' + elapsed + ' hari berjalan bulan ini</div></div>' +
+          '<div class="stat"><div class="s-label">Menunggu Pembayaran</div><div class="s-value">' + mo.pending.length + '</div><div class="s-note">' + esc(rp(pendingTotal)) + ' belum masuk omzet — follow-up pembelinya</div></div>';
+
+        var ser = reportSeries(key);
+        $("repChart").innerHTML = barChartSVG(ser.data, ser.showValues);
+        $("repChartNote").textContent = ser.note;
+
+        /* Produk terlaris bulan terpilih (dari pesanan Sudah Bayar) */
+        var agg = {};
+        mo.paid.forEach(function (o) {
+          (o.items || []).forEach(function (it) {
+            var nm = it.name || "Item";
+            if (!agg[nm]) agg[nm] = { name: nm, qty: 0, rev: 0 };
+            var q = Number(it.qty) || 1;
+            agg[nm].qty += q;
+            agg[nm].rev += (Number(it.price) || 0) * q;
+          });
+        });
+        var tops = Object.keys(agg).map(function (k) { return agg[k]; }).sort(function (a, b) { return (b.qty - a.qty) || (b.rev - a.rev); }).slice(0, 5);
+        $("repTopProducts").innerHTML = tops.length ? tops.map(function (t, i) {
+          return '<div class="top-prod-row"><div class="top-prod-rank">' + (i + 1) + '</div><div class="tp-main"><div class="tp-name">' + esc(t.name) + '</div><div class="tp-sub">Terjual ' + t.qty + '×</div></div><div class="tp-rev">' + esc(rp(t.rev)) + "</div></div>";
+        }).join("") : '<p style="margin:6px 0;color:var(--ink-2)">Belum ada penjualan lunas di bulan ini.</p>';
+
+        /* Hasil per bulan + tombol unduh per bulan */
+        $("repMonthList").innerHTML = months.map(function (k) {
+          var d = monthOrders(k);
+          var oz = sumTotal(d.paid);
+          return '<div class="month-card"><div class="mc-top"><span class="mc-name">' + esc(monthLabel(k)) + '</span><span class="mc-omzet">' + esc(rp(oz)) + "</span></div>" +
+            '<div class="mc-stats"><span>Pesanan lunas: <b>' + d.paid.length + "</b></span><span>Selesai: <b>" + d.selesai + "</b></span><span>Menunggu bayar: <b>" + d.pending.length + "</b> (" + esc(rp(sumTotal(d.pending))) + ")</span></div>" +
+            '<div class="mc-dl"><button class="btn small gold" type="button" data-dl="excel" data-month="' + k + '">⬇ Unduh Excel</button>' +
+            '<button class="btn small" type="button" data-dl="csv" data-month="' + k + '">⬇ Unduh CSV</button></div></div>';
+        }).join("");
+        $("repMonthList").querySelectorAll("[data-dl]").forEach(function (b) {
+          b.addEventListener("click", function () { downloadReport(b.getAttribute("data-month"), b.getAttribute("data-dl")); });
+        });
+      }
+      /* ---------- File laporan per bulan ---------- */
+      function reportRows(key) {
+        var mo = monthOrders(key);
+        function itemsText(o) {
+          return (o.items || []).map(function (it) { return (it.name || "Item") + " ×" + (Number(it.qty) || 1); }).join("; ");
+        }
+        function rowOf(o) {
+          var d = new Date(o.created || Date.now());
+          return {
+            tanggal: pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear(),
+            no: o.no || "", pembeli: o.name || "", jenis: o.kind === "thrifting" ? "Thrifting" : "Jasa Online",
+            item: itemsText(o), status: o.status || "", bayar: o.payStatus || "",
+            subtotal: Number(o.subtotal) || Math.max(0, (Number(o.total) || 0) - (Number(o.ongkir) || 0)),
+            ongkir: Number(o.ongkir) || 0, total: Number(o.total) || 0
+          };
+        }
+        return { paid: mo.paid.map(rowOf), pending: mo.pending.map(rowOf), omzet: sumTotal(mo.paid), pendingTotal: sumTotal(mo.pending), selesai: mo.selesai };
+      }
+      function downloadBlob(content, filename, mime) {
+        var blob = new Blob([content], { type: mime });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      }
+      function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+      function buildReportCSV(key) {
+        var r = reportRows(key);
+        var L = [];
+        L.push(csvCell("Laporan Pembukuan TTG — " + monthLabel(key)));
+        L.push(csvCell("Omzet (Sudah Bayar saja)") + "," + (r.omzet));
+        L.push(csvCell("Pesanan lunas") + "," + r.paid.length + "," + csvCell("Selesai") + "," + r.selesai);
+        L.push(csvCell("Menunggu pembayaran (belum dihitung omzet)") + "," + r.pending.length + "," + csvCell("Nominal") + "," + r.pendingTotal);
+        L.push("");
+        L.push(csvCell("PESANAN LUNAS (masuk omzet)"));
+        L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
+        r.paid.forEach(function (x) { L.push([x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total].map(csvCell).join(",")); });
+        L.push(["", "", "", "", "", "", csvCell("TOTAL OMZET"), "", "", r.omzet].join(","));
+        L.push("");
+        L.push(csvCell("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)"));
+        L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
+        r.pending.forEach(function (x) { L.push([x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total].map(csvCell).join(",")); });
+        L.push(["", "", "", "", "", "", csvCell("TOTAL MENUNGGU"), "", "", r.pendingTotal].join(","));
+        return "\uFEFF" + L.join("\r\n");
+      }
+      function buildReportXLS(key) {
+        var r = reportRows(key);
+        function tbl(rows) {
+          return rows.map(function (x) {
+            return "<tr><td>" + esc(x.tanggal) + "</td><td>" + esc(x.no) + "</td><td>" + esc(x.pembeli) + "</td><td>" + esc(x.jenis) + "</td><td>" + esc(x.item) + "</td><td>" + esc(x.status) + "</td><td>" + esc(x.bayar) + "</td><td>" + x.subtotal + "</td><td>" + x.ongkir + "</td><td>" + x.total + "</td></tr>";
+          }).join("");
+        }
+        var head = "<tr><th>Tanggal</th><th>No Pesanan</th><th>Pembeli</th><th>Jenis</th><th>Item</th><th>Status</th><th>Status Bayar</th><th>Subtotal</th><th>Ongkir</th><th>Total</th></tr>";
+        return '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>' +
+          "<h3>Laporan Pembukuan TTG — " + esc(monthLabel(key)) + "</h3>" +
+          "<p>Omzet (Sudah Bayar saja): <b>" + esc(rp(r.omzet)) + "</b> · Pesanan lunas: <b>" + r.paid.length + "</b> · Selesai: <b>" + r.selesai + "</b><br>" +
+          "Menunggu pembayaran (belum dihitung omzet): <b>" + r.pending.length + " pesanan · " + esc(rp(r.pendingTotal)) + "</b></p>" +
+          "<h4>Pesanan Lunas (masuk omzet)</h4><table border='1'>" + head + tbl(r.paid) +
+          '<tr><td colspan="7"><b>TOTAL OMZET</b></td><td></td><td></td><td><b>' + r.omzet + "</b></td></tr></table>" +
+          "<h4>Menunggu Pembayaran (bukan pemasukan — untuk follow-up pembeli)</h4><table border='1'>" + head + tbl(r.pending) +
+          '<tr><td colspan="7"><b>TOTAL MENUNGGU</b></td><td></td><td></td><td><b>' + r.pendingTotal + "</b></td></tr></table>" +
+          "</body></html>";
+      }
+      function downloadReport(key, kind) {
+        if (!key) return;
+        if (kind === "csv") downloadBlob(buildReportCSV(key), "laporan-ttg-" + key + ".csv", "text/csv;charset=utf-8");
+        else downloadBlob(buildReportXLS(key), "laporan-ttg-" + key + ".xls", "application/vnd.ms-excel");
+        toast("Laporan " + monthLabel(key) + " diunduh (" + (kind === "csv" ? "CSV" : "Excel") + ").", "ok");
+      }
       function orderAction(o, act) {
         if (act === "toggle") {
           if (S.currentView === "dashboard") {
@@ -2541,6 +2852,18 @@
         });
         $("orderStageFilter").addEventListener("change", function () { S.orderPage = 1; saveViewState(); renderOrders(); });
         $("orderSearch").addEventListener("input", function () { S.orderPage = 1; renderOrders(); });
+
+        /* Laporan */
+        $("repMonthSel").addEventListener("change", function () { S.reportMonth = this.value; saveViewState(); renderReport(); });
+        document.querySelectorAll("#repGranSeg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            S.reportGran = b.getAttribute("data-gran");
+            saveViewState();
+            renderReport();
+          });
+        });
+        $("repDlExcel").addEventListener("click", function () { downloadReport(S.reportMonth, "excel"); });
+        $("repDlCsv").addEventListener("click", function () { downloadReport(S.reportMonth, "csv"); });
         $("prodSearch").addEventListener("input", renderProducts);
         $("prodCatFilter").addEventListener("change", function () { saveViewState(); renderProducts(); });
         $("addProductBtn").addEventListener("click", function () { openProductForm(null); });
