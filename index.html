@@ -90,7 +90,15 @@
       }
       *{box-sizing:border-box}
       html{-webkit-text-size-adjust:100%}
-      body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+      /* Latar toko (sama seperti mockup yang disetujui): gradasi lembut krem
+         ke biru muda pucat, tetap terang supaya semua tulisan & angka mudah
+         dibaca. Pola geometris emas samar + watermark logo TTG emas besar
+         dipasang sebagai lapisan dekor tetap di belakang konten
+         (.bg-decor di bawah) — header navy dan kartu putih tidak berubah. */
+      body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background-color:#e9eff4;background-image:linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%);background-attachment:fixed;color:var(--ink);font-size:15px;line-height:1.5}
+      .bg-decor{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23b98a1c' stroke-opacity='0.10' stroke-width='1'%3E%3Cpath d='M28 4 L52 28 L28 52 L4 28 Z'/%3E%3Ccircle cx='28' cy='28' r='3'/%3E%3Cpath d='M0 0 L14 14 M56 0 L42 14 M0 56 L14 42 M56 56 L42 42'/%3E%3C/g%3E%3C/svg%3E");background-size:56px 56px}
+      .bg-decor::after{content:"";position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:min(82vw,580px);aspect-ratio:1/1;background:url("assets/img-bed7b284ba05.png") center/contain no-repeat;opacity:.12}
+      #loginView,#appView{position:relative;z-index:1}
       button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]),textarea{font:inherit}
       button,[role="button"],select,summary{cursor:pointer}
       button,input:not([type="checkbox"],[type="radio"]),select,textarea{min-height:40px}
@@ -126,7 +134,7 @@
       .form-ok{background:var(--green-soft);color:var(--green);border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:600;margin-bottom:14px}
 
       /* ---------- Login ---------- */
-      .login-shell{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:linear-gradient(160deg,#fdfbf5 0%,var(--bg) 55%)}
+      .login-shell{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px 16px;background:transparent}
       .login-card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);width:100%;max-width:420px;padding:30px 26px 26px}
       .login-logo{display:block;width:132px;height:132px;border-radius:50%;object-fit:cover;margin:0 auto 14px;border:3px solid var(--gold-soft);box-shadow:0 6px 20px rgba(13,42,71,.18)}
       .login-title{text-align:center;font-size:21px;font-weight:800;color:var(--navy);margin:0 0 2px}
@@ -371,12 +379,16 @@
          hanya layar penahan netral ini yang terlihat. Class dicabut SEKALI saja,
          setelah posisi tersimpan diterapkan ke DOM — jadi tidak ada tampilan awal
          yang sempat terlihat lalu berpindah. */
-      .boot-gate{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--ink-2);font-weight:600;font-size:14px}
+      .boot-gate{position:fixed;inset:0;z-index:200;background-color:#e9eff4;background-image:linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--ink-2);font-weight:600;font-size:14px}
       body.booting .boot-gate{display:flex}
       body.booting #loginView,body.booting #appView{visibility:hidden}
     </style>
   </head>
   <body class="booting">
+
+    <!-- Lapisan dekor latar: pola geometris emas samar + watermark logo TTG
+         besar di tengah, selalu di belakang konten (tidak bisa diklik) -->
+    <div class="bg-decor" aria-hidden="true"></div>
 
     <!-- Layar penahan: terlihat hanya sampai posisi tersimpan diterapkan -->
     <div class="boot-gate" id="bootGate" aria-hidden="true"><span class="spin dark"></span><span>Memuat aplikasi pemilik…</span></div>
