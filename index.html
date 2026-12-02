@@ -1187,7 +1187,7 @@
         if (!sb || !S.user) return Promise.resolve();
         return Promise.all([
           sb.from("store_products").select("*").order("sort", { ascending: true }),
-          sb.from("store_orders").select("*").order("created_at", { ascending: true }),
+          sb.from("store_orders").select("*").order("created_at", { ascending: false }),
           sb.from("store_settings").select("*").eq("id", "main").maybeSingle()
         ]).then(function (res) {
           var rp1 = res[0], ro = res[1], rs = res[2];
@@ -1419,7 +1419,7 @@
           });
         }
 
-        var recent = S.orders.slice(-5).reverse();
+        var recent = S.orders.slice(0, 5);
         $("dashOrders").innerHTML = recent.length ? recent.map(function (o) { return orderCardHtml(o, true); }).join("") :
           '<p style="margin:6px 0;color:var(--ink-2)">Belum ada pesanan masuk.</p>';
         wireOrderCards($("dashOrders"));
