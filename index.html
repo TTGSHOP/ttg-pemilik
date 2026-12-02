@@ -262,6 +262,27 @@
       .wa-deliv-num{margin-top:9px;background:#fff;border:1px solid #1d7a4f;border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
       .wa-deliv-num b{font-weight:800;letter-spacing:.02em}
       .proof-img{width:100%;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+      /* ---------- Data Undangan (detail pesanan) ----------
+         Blok data isian form undangan dari toko pembeli (items[].inv_form):
+         nama produk, daftar Label: Isi, dan foto lampiran sebagai thumbnail
+         yang bisa diketuk untuk memperbesar (pemirsa gambar yang sama
+         seperti bukti pembayaran). */
+      .inv-block{background:#fdfaf0;border-color:#e9dcb4}
+      .inv-one + .inv-one{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+      .inv-prod{font-weight:800;color:var(--navy);font-size:15.5px;margin:0 0 4px}
+      .inv-fields{list-style:none;margin:4px 0 0;padding:0}
+      .inv-fields li{padding:7px 0;border-top:1px dashed var(--line)}
+      .inv-fields li:first-child{border-top:0}
+      .inv-fl{display:block;font-size:13px;font-weight:700;color:var(--ink-2)}
+      .inv-fv{display:block;font-size:14.5px;margin-top:1px;white-space:pre-line;overflow-wrap:anywhere}
+      @media (min-width:640px){
+        .inv-fields li{display:grid;grid-template-columns:220px 1fr;gap:12px;align-items:start}
+        .inv-fv{margin-top:0}
+      }
+      .inv-photos-label{font-size:13px;color:var(--ink-2);margin:10px 0 0}
+      .inv-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px;margin-top:8px}
+      .inv-photo img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;display:block;background:#fff}
+      .inv-photo-name{display:block;font-size:11px;color:var(--ink-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .status-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
       .status-row .field{margin:0;flex:1;min-width:180px}
       /* ---------- Form pesanan manual / edit isi pesanan ---------- */
@@ -1634,6 +1655,71 @@
         html += "</article>";
         return html;
       }
+      /* ================= DATA UNDANGAN =================
+         Pesanan jasa Undangan membawa data isian pembeli dari form checkout
+         toko pembeli, menempel di tiap item sebagai items[].inv_form:
+         { v:1, product:"<nama produk>", fields:[{label, value}],
+           photos:[{name, data:"data:image/jpeg;base64,..."}] }.
+         Data itu ditampilkan terstruktur di blok "Data Undangan" pada detail
+         pesanan (di bawah ini). Toko pembeli juga menambahkan ringkasan teks
+         data yang sama ke catatan pesanan (note) — cleanBuyerNote()
+         membersihkan ringkasan itu dari tampilan catatan, supaya datanya
+         tidak tampil ganda; catatan bebas pembeli sendiri tetap tampil. */
+      function orderInvForms(o) {
+        var out = [];
+        (o.items || []).forEach(function (it) {
+          var f = it && it.inv_form;
+          if (!f || typeof f !== "object") return;
+          var fields = Array.isArray(f.fields) ? f.fields.filter(function (fd) { return fd && (fd.label || fd.value); }) : [];
+          var photos = Array.isArray(f.photos) ? f.photos.filter(function (ph) { return ph && ph.data; }) : [];
+          if (!f.product && !fields.length && !photos.length) return;
+          out.push({ product: f.product || it.name || "", fields: fields, photos: photos });
+        });
+        return out;
+      }
+      function invFormsHtml(forms) {
+        if (!forms.length) return "";
+        var h = '<div class="detail-block inv-block"><h4>Data Undangan</h4>';
+        forms.forEach(function (inv) {
+          h += '<div class="inv-one">';
+          h += '<p class="inv-prod">' + esc(inv.product || "Undangan") + "</p>";
+          if (inv.fields.length) {
+            h += '<ul class="inv-fields">' + inv.fields.map(function (fd) {
+              return '<li><span class="inv-fl">' + esc(fd.label || "") + ':</span><span class="inv-fv">' + esc(fd.value == null ? "" : fd.value) + "</span></li>";
+            }).join("") + "</ul>";
+          }
+          if (inv.photos.length) {
+            h += '<p class="inv-photos-label">Foto terlampir (' + inv.photos.length + ") — ketuk foto untuk memperbesar:</p>";
+            h += '<div class="inv-photos">' + inv.photos.map(function (ph, i) {
+              return '<div class="inv-photo"><img data-inv-photo="1" src="' + esc(ph.data) + '" alt="' + esc(ph.name || ("Foto undangan " + (i + 1))) + '" loading="lazy" />' +
+                (ph.name ? '<span class="inv-photo-name">' + esc(ph.name) + "</span>" : "") + "</div>";
+            }).join("") + "</div>";
+          }
+          h += "</div>";
+        });
+        h += "</div>";
+        return h;
+      }
+      function cleanBuyerNote(note, forms) {
+        var txt = String(note || "");
+        if (!txt || !forms || !forms.length) return txt;
+        /* Cara utama: hapus blok ringkasan yang persis seperti yang ditulis
+           toko pembeli dari data inv_form ini. */
+        forms.forEach(function (inv) {
+          var lines = ["— DATA UNDANGAN: " + (inv.product || "") + " —"];
+          inv.fields.forEach(function (fd) { lines.push((fd.label || "") + ": " + (fd.value == null ? "" : fd.value)); });
+          lines.push("Foto: " + inv.photos.length + " foto terlampir pada data pesanan ini (items → inv_form → photos).");
+          var block = lines.join("\n");
+          var idx = txt.indexOf(block);
+          if (idx >= 0) txt = (txt.slice(0, idx) + txt.slice(idx + block.length)).replace(/\n{3,}/g, "\n\n");
+        });
+        /* Cadangan: bila teks ringkasannya tidak persis sama (mis. pesanan
+           dari versi toko yang berbeda), potong mulai dari penandanya —
+           ringkasan undangan selalu menempel di akhir catatan. */
+        var cut = txt.search(/(^|\n)\s*— DATA UNDANGAN:/);
+        if (cut >= 0) txt = txt.slice(0, cut);
+        return txt.replace(/^\s+|\s+$/g, "");
+      }
       function orderDetailHtml(o) {
         var ap = o.addrParts || {};
         var addrLines = "";
@@ -1664,9 +1750,16 @@
           phoneLine = "<p><b>Nomor HP / WhatsApp:</b> " + esc(phoneDisplay) + "</p>";
         }
 
+        /* Data Undangan (bila ada item undangan): blok terstrukturnya tampil
+           tepat di bawah Alamat & Penerima, dan catatan yang tampil adalah
+           catatan yang sudah dibersihkan dari ringkasan undangannya. */
+        var invForms = orderInvForms(o);
+        var noteText = cleanBuyerNote(o.note, invForms);
+
         var h = '<div class="oc-detail">';
         h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
-          (o.note ? "<p><b>Catatan pembeli:</b> " + esc(o.note) + "</p>" : "") + "</div>";
+          (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
+        h += invFormsHtml(invForms);
 
         /* Pembayaran */
         h += '<div class="detail-block"><h4>Pembayaran</h4>' +
@@ -1794,6 +1887,11 @@
           if (sel) sel.addEventListener("change", function () { onStatusSelect(o, sel); });
           var proof = card.querySelector("[data-proof]");
           if (proof) proof.addEventListener("click", function () { openViewer(proof.getAttribute("src")); });
+          /* Foto Data Undangan: ketuk thumbnail untuk memperbesar, memakai
+             pemirsa gambar yang sama seperti bukti pembayaran. */
+          card.querySelectorAll("[data-inv-photo]").forEach(function (im) {
+            im.addEventListener("click", function () { openViewer(im.getAttribute("src")); });
+          });
         });
       }
       /* Tab pesanan: Aktif = masih berjalan, Selesai = hanya status Selesai,
@@ -2482,7 +2580,7 @@
         var isEdit = !!existing;
         var kind = isEdit ? (existing.kind || "jasa") : "jasa";
         var items = isEdit
-          ? (existing.items || []).map(function (it) { return { pid: it.pid ? String(it.pid) : "", name: it.name || "", price: Number(it.price) || 0, qty: Number(it.qty) || 1, img: it.img || "" }; })
+          ? (existing.items || []).map(function (it) { return { pid: it.pid ? String(it.pid) : "", name: it.name || "", price: Number(it.price) || 0, qty: Number(it.qty) || 1, img: it.img || "", inv_form: it.inv_form || null }; })
           : [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
         if (!items.length) items = [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
         var PAY_METHODS = ["Transfer Bank", "DANA", "Tunai", "Lainnya"];
@@ -2606,7 +2704,11 @@
           for (var i = 0; i < items.length; i++) {
             var nm = (items[i].name || "").trim();
             if (!nm) { toast("Nama item ke-" + (i + 1) + " masih kosong — pilih dari katalog atau tulis namanya.", "err"); return; }
-            cleanItems.push({ pid: items[i].pid || "", name: nm, price: Math.max(0, Number(items[i].price) || 0), qty: Math.max(1, Number(items[i].qty) || 1), img: items[i].img || "" });
+            var ci = { pid: items[i].pid || "", name: nm, price: Math.max(0, Number(items[i].price) || 0), qty: Math.max(1, Number(items[i].qty) || 1), img: items[i].img || "" };
+            /* Data Undangan item ini ikut dibawa apa adanya — mengedit isi
+               pesanan tidak boleh menghapus data undangan pembeli. */
+            if (items[i].inv_form) ci.inv_form = items[i].inv_form;
+            cleanItems.push(ci);
           }
           if (!cleanItems.length) { toast("Tambahkan minimal satu item.", "err"); return; }
           var ong = curOngkir();
