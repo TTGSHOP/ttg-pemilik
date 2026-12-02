@@ -1648,8 +1648,24 @@
         if (parts.length) addrLines += "<p>" + esc(parts.join(" · ")) + "</p>";
         if (!addrLines) addrLines = "<p>–</p>";
 
+        /* Nomor HP pembeli: diambil dari semua tempat nomor itu tersimpan
+           (kolom buyer_phone / o.phone, bagian alamat terstruktur ap.hp,
+           atau teks alamat) lewat orderPhone() — sebelumnya blok ini hanya
+           membaca ap.hp, jadi nomor dari kolom Nomor WhatsApp checkout
+           tidak tampil di sini walau sudah tersimpan di pesanan. */
+        var phoneDisplay = "";
+        try { phoneDisplay = orderPhone(o) || ""; } catch (e) { phoneDisplay = ""; }
+        if (!phoneDisplay) phoneDisplay = o.phone || ap.hp || "";
+        var phoneWaDigits = phoneDisplay ? String(phoneDisplay).replace(/[^0-9]/g, "").replace(/^0/, "62") : "";
+        var phoneLine = "";
+        if (phoneDisplay && phoneWaDigits) {
+          phoneLine = '<p><b>Nomor HP / WhatsApp:</b> <a href="https://wa.me/' + esc(phoneWaDigits) + '" target="_blank" rel="noopener" style="color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px">' + esc(phoneDisplay) + '</a> <span style="color:var(--ink-3);font-size:12.5px">(ketuk untuk chat WhatsApp)</span></p>';
+        } else if (phoneDisplay) {
+          phoneLine = "<p><b>Nomor HP / WhatsApp:</b> " + esc(phoneDisplay) + "</p>";
+        }
+
         var h = '<div class="oc-detail">';
-        h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b>" + (ap.hp ? " · " + esc(ap.hp) : "") + "</p>" + addrLines +
+        h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
           (o.note ? "<p><b>Catatan pembeli:</b> " + esc(o.note) + "</p>" : "") + "</div>";
 
         /* Pembayaran */
