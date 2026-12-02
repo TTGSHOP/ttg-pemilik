@@ -121,6 +121,13 @@
       .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
       .panel h3{margin:0 0 6px;font-size:16px;color:var(--navy)}
       .panel .p-sub{color:var(--ink-2);font-size:13.5px;margin:0 0 12px}
+      .store-link-card{border:1.5px solid var(--gold);background:var(--gold-soft)}
+      .store-link-card h3{display:flex;align-items:center;gap:8px}
+      .store-link-row{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+      .store-link-url{flex:1;min-width:220px;display:flex;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:700;color:var(--blue);overflow-wrap:anywhere;word-break:break-all;text-decoration:none;line-height:1.35}
+      .store-link-url:hover{text-decoration:underline;text-underline-offset:3px}
+      .store-link-card .btn{flex:none;white-space:nowrap}
+      @media (max-width:640px){.store-link-card .btn{width:100%}}
       .todo-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
       .todo-row:first-of-type{border-top:0}
       .todo-row .t-txt{flex:1;min-width:0}
@@ -354,6 +361,14 @@
         <section id="view-dashboard">
           <h2 class="view-title">Dashboard</h2>
           <p class="view-sub">Ringkasan toko hari ini. Pesanan dari toko pembeli masuk otomatis — halaman ini memeriksa pesanan baru tiap ±45 detik.</p>
+          <div class="panel store-link-card">
+            <h3>Link Toko Pembeli</h3>
+            <p class="p-sub">Bagikan link ini ke pembeli. Link ini selalu menampilkan versi terbaru toko — kalau toko diperbarui, alamatnya tetap sama, tidak perlu ganti link.</p>
+            <div class="store-link-row">
+              <a class="store-link-url" href="https://ttgshop.github.io/ttg-toko-online/" target="_blank" rel="noopener">https://ttgshop.github.io/ttg-toko-online/</a>
+              <button class="btn gold" type="button" id="copyStoreLinkBtn">Salin Link</button>
+            </div>
+          </div>
           <div class="stat-grid">
             <div class="stat">
               <div class="s-label">Total Produk</div>
@@ -2173,6 +2188,8 @@
           exitApp();
           toast("Kamu sudah logout. Sampai jumpa, bro!");
         });
+        var copyStoreLinkBtn = $("copyStoreLinkBtn");
+        if (copyStoreLinkBtn) copyStoreLinkBtn.addEventListener("click", function () { copyText(BUYER_BASE, "Link toko disalin"); });
 
         /* Navigasi */
         document.querySelectorAll(".tab").forEach(function (t) {
