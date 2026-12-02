@@ -200,6 +200,22 @@
       .seg{display:flex;gap:6px;background:#e7edf3;border-radius:12px;padding:4px;margin-bottom:12px}
       .seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 8px;font-weight:700;color:var(--ink-2);min-height:42px}
       .seg button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(13,42,71,.15)}
+      /* ---------- Tab Aktif / Selesai + halaman pesanan ---------- */
+      .otabs{display:flex;gap:6px;background:var(--navy-soft);border:1.5px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
+      .otabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:10px 8px;font-weight:800;color:var(--ink-2);min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px}
+      .otabs button.active{background:var(--navy);color:#fff;box-shadow:0 2px 6px rgba(13,42,71,.25)}
+      .otabs .otab-count{background:#fff;color:var(--navy);font-size:12px;font-weight:800;min-width:24px;height:24px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;padding:0 7px}
+      .otabs button.active .otab-count{background:var(--gold);color:#fff}
+      .otabs button:not(.active) .otab-count{background:var(--navy-soft);border:1px solid var(--line)}
+      #ordersList,.order-card{scroll-margin-top:136px}
+      .pager{margin-top:4px}
+      .pager-info{text-align:center;font-size:13px;color:var(--ink-2);margin:2px 0 10px}
+      .pager-btns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+      .pager-btns button{min-width:42px;height:42px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font-weight:700;padding:0 10px}
+      .pager-btns button:active{transform:scale(.96)}
+      .pager-btns button.active{background:var(--navy);border-color:var(--navy);color:#fff}
+      .pager-btns button:disabled{opacity:.4;cursor:not-allowed}
+      .pager-btns .pager-dots{display:inline-flex;align-items:center;justify-content:center;min-width:26px;color:var(--ink-3);font-weight:700}
       .filter-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:end}
       .filter-row .field{margin:0;flex:1;min-width:170px}
       .order-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
@@ -445,8 +461,12 @@
         <!-- ===== ORDERS ===== -->
         <section id="view-orders" class="hidden">
           <h2 class="view-title">Kelola Pesanan</h2>
-          <p class="view-sub">Diurutkan dari yang paling lama masuk. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund.</p>
-          <div class="seg" role="tablist" aria-label="Jenis pesanan">
+          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan; pesanan yang sudah <b>Selesai</b> atau <b>Dibatalkan</b> pindah ke tab Selesai. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund.</p>
+          <div class="otabs" id="orderTabSeg" role="tablist" aria-label="Tab pesanan aktif dan selesai">
+            <button type="button" data-otab="aktif" class="active">Aktif <span class="otab-count" id="otabCountAktif">0</span></button>
+            <button type="button" data-otab="selesai">Selesai <span class="otab-count" id="otabCountSelesai">0</span></button>
+          </div>
+          <div class="seg" id="orderKindSeg" role="tablist" aria-label="Jenis pesanan">
             <button type="button" data-kind="semua" class="active">Semua</button>
             <button type="button" data-kind="jasa">Jasa Online</button>
             <button type="button" data-kind="thrifting">Thrifting</button>
@@ -472,6 +492,7 @@
             </div>
           </div>
           <div id="ordersList"></div>
+          <div id="ordersPager" class="pager"></div>
         </section>
 
         <!-- ===== PRODUCTS ===== -->
@@ -640,6 +661,7 @@
       var OWNER_EMAIL = "putragandara36@gmail.com";
       var BUYER_BASE = "https://ttgshop.github.io/ttg-toko-online/";
       var PAY_LIMIT_MS = 24 * 60 * 60 * 1000;
+      var ORDERS_PER_PAGE = 20;
       var POLL_MS = 45000;
       var JASA_CATS = ["CV", "Undangan", "Pamflet", "Skripsi", "Olah Data", "Transkrip", "PPT", "Edit Foto", "Toko Online"];
       var THRIFT_SUBS = ["Topi", "Jaket", "Baju", "Celana", "Sepatu", "Tas"];
@@ -673,7 +695,7 @@
         products: [], orders: [], chat: [], settings: null,
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
         threads: [], threadSeen: {}, seenLoaded: false, seenRemoteJson: null, userMeta: null, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
-        openOrders: {}, orderKind: "semua",
+        openOrders: {}, orderKind: "semua", orderTab: "aktif", orderPage: 1,
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
         pendingLogo: null, chatAttach: null,
@@ -689,6 +711,8 @@
             prodKind: S.prodKind,
             prodSub: S.prodSub,
             orderKind: S.orderKind,
+            orderTab: S.orderTab,
+            orderPage: S.orderPage,
             openOrders: Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; }),
             openThreadId: S.openThreadId || null,
             orderStage: (document.getElementById("orderStageFilter") ? document.getElementById("orderStageFilter").value : "semua"),
@@ -812,8 +836,11 @@
         document.querySelectorAll(".tab").forEach(function (t) {
           t.classList.toggle("active", t.getAttribute("data-view") === name);
         });
-        document.querySelectorAll("#view-orders .seg button").forEach(function (b) {
+        document.querySelectorAll("#orderKindSeg button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
+        });
+        document.querySelectorAll("#orderTabSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-otab") === S.orderTab);
         });
         document.querySelectorAll("#prodKindSeg button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-pkind") === S.prodKind);
@@ -850,6 +877,8 @@
         if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
         if (typeof st.prodSub === "string" && st.prodSub) S.prodSub = st.prodSub;
         if (["semua", "jasa", "thrifting"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
+        if (st.orderTab === "aktif" || st.orderTab === "selesai") S.orderTab = st.orderTab;
+        if (typeof st.orderPage === "number" && st.orderPage >= 1) S.orderPage = Math.floor(st.orderPage);
         if (Array.isArray(st.openOrders)) {
           S.openOrders = {};
           st.openOrders.forEach(function (id) { if (id) S.openOrders[id] = true; });
@@ -1146,10 +1175,13 @@
             if (t) openThread(S.openThreadId);
             else { S.openThreadId = null; saveViewState(); renderThreadList(); }
           }
-          /* Bila ada detail pesanan yang sedang dibuka, gulir ke pesanan itu */
+          /* Bila ada detail pesanan yang sedang dibuka, gulir ke pesanan itu —
+             pastikan dulu tab & halamannya yang memuat pesanan tersebut */
           if (S.currentView === "orders") {
             var openIds = Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; });
             if (openIds.length) {
+              var openOrder = (typeof orderById === "function") ? orderById(openIds[0]) : null;
+              if (openOrder) { ensureOrderVisible(openOrder); renderOrders(); }
               setTimeout(function () {
                 var el = document.querySelector('#ordersList .order-card[data-oid="' + openIds[0] + '"]');
                 if (el) el.scrollIntoView({ block: "start" });
@@ -1162,7 +1194,7 @@
       function exitApp() {
         S.user = null; S.booted = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
-        S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {};
+        S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.orderTab = "aktif"; S.orderPage = 1;
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         $("appView").classList.add("hidden");
@@ -1392,14 +1424,14 @@
 
         var todos = [];
         var menunggu = S.orders.filter(function (o) { return o.payStatus === "Menunggu Verifikasi" && o.status !== "Dibatalkan"; });
-        if (menunggu.length) todos.push({ n: menunggu.length, t: "bukti pembayaran menunggu verifikasi", s: "Cek buktinya, lalu tandai Sudah Bayar atau Tolak.", act: "orders", stage: "menunggu" });
+        if (menunggu.length) todos.push({ n: menunggu.length, t: "bukti pembayaran menunggu verifikasi", s: "Cek buktinya, lalu tandai Sudah Bayar atau Tolak.", act: "orders", stage: "menunggu", tab: "aktif" });
         var refund = S.orders.filter(function (o) { return o.refundReq === "Diminta"; });
-        if (refund.length) todos.push({ n: refund.length, t: "permintaan refund dari pembeli", s: "Setujui atau tolak dari detail pesanan.", act: "orders", stage: "refund" });
+        if (refund.length) todos.push({ n: refund.length, t: "permintaan refund dari pembeli", s: "Setujui atau tolak dari detail pesanan.", act: "orders", stage: "refund", tab: "aktif" });
         var revisi = S.orders.filter(function (o) { return !!o.revisionPending; });
-        if (revisi.length) todos.push({ n: revisi.length, t: "permintaan revisi hasil jasa", s: "Upload hasil revisi lalu tandai selesai.", act: "orders", stage: "semua" });
+        if (revisi.length) todos.push({ n: revisi.length, t: "permintaan revisi hasil jasa", s: "Upload hasil revisi lalu tandai selesai.", act: "orders", stage: "semua", tab: "selesai" });
         var lewat = S.orders.filter(isOverdue);
-        if (lewat.length) todos.push({ n: lewat.length, t: "pesanan lewat batas bayar 1×24 jam", s: "Bisa dibatalkan dari detail pesanan.", act: "orders", stage: "lewat" });
-        if (baru > 0) todos.push({ n: baru, t: "pesanan berstatus Baru", s: "Segera diproses supaya pembeli tidak menunggu.", act: "orders", stage: "Baru" });
+        if (lewat.length) todos.push({ n: lewat.length, t: "pesanan lewat batas bayar 1×24 jam", s: "Bisa dibatalkan dari detail pesanan.", act: "orders", stage: "lewat", tab: "aktif" });
+        if (baru > 0) todos.push({ n: baru, t: "pesanan berstatus Baru", s: "Segera diproses supaya pembeli tidak menunggu.", act: "orders", stage: "Baru", tab: "aktif" });
         if (S.unseenChat > 0) todos.push({ n: S.unseenChat, t: "pesan chat belum dibaca", s: "Balas dari menu Live Chat.", act: "chat", stage: "" });
 
         if (!S.booted) { /* biarkan loading */ }
@@ -1413,7 +1445,7 @@
           $("todoList").querySelectorAll("[data-todo]").forEach(function (b) {
             b.addEventListener("click", function () {
               var td = todos[Number(b.getAttribute("data-todo"))];
-              if (td.act === "orders") { $("orderStageFilter").value = td.stage || "semua"; renderOrders(); }
+              if (td.act === "orders") { S.orderTab = td.tab || "aktif"; S.orderPage = 1; $("orderStageFilter").value = td.stage || "semua"; renderOrders(); }
               switchView(td.act);
             });
           });
@@ -1584,11 +1616,16 @@
           if (proof) proof.addEventListener("click", function () { openViewer(proof.getAttribute("src")); });
         });
       }
-      function renderOrders() {
+      /* Pesanan dianggap tuntas (masuk tab Selesai) bila statusnya Selesai atau Dibatalkan;
+         selain itu pesanan masih berjalan dan tampil di tab Aktif. */
+      function isOrderFinal(o) { return o.status === "Selesai" || o.status === "Dibatalkan"; }
+      function filteredOrders() {
         var kind = S.orderKind;
         var stage = $("orderStageFilter").value;
         var q = ($("orderSearch").value || "").toLowerCase().trim();
-        var list = S.orders.filter(function (o) {
+        var wantFinal = S.orderTab === "selesai";
+        return S.orders.filter(function (o) {
+          if (isOrderFinal(o) !== wantFinal) return false;
           if (kind !== "semua" && o.kind !== kind) return false;
           if (stage === "menunggu") { if (o.payStatus !== "Menunggu Verifikasi") return false; }
           else if (stage === "refund") { if (o.refundReq !== "Diminta") return false; }
@@ -1600,13 +1637,93 @@
           }
           return true;
         });
-        if (!S.booted) { $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>'; return; }
+      }
+      function updateOrderTabs() {
+        var aktifN = 0, selesaiN = 0;
+        S.orders.forEach(function (o) { if (isOrderFinal(o)) selesaiN++; else aktifN++; });
+        var ca = $("otabCountAktif"), cs = $("otabCountSelesai");
+        if (ca) ca.textContent = aktifN;
+        if (cs) cs.textContent = selesaiN;
+        document.querySelectorAll("#orderTabSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-otab") === S.orderTab);
+        });
+      }
+      function pagerPageList(cur, total) {
+        if (total <= 7) { var all = []; for (var i = 1; i <= total; i++) all.push(i); return all; }
+        var pages = [1];
+        var lo = Math.max(2, cur - 1), hi = Math.min(total - 1, cur + 1);
+        if (lo > 2) pages.push("…");
+        for (var j = lo; j <= hi; j++) pages.push(j);
+        if (hi < total - 1) pages.push("…");
+        pages.push(total);
+        return pages;
+      }
+      function renderOrdersPager(totalItems, totalPages, startIdx, shownCount) {
+        var el = $("ordersPager");
+        if (!el) return;
+        if (!totalItems) { el.innerHTML = ""; return; }
+        var html = '<p class="pager-info">Menampilkan ' + (startIdx + 1) + "–" + (startIdx + shownCount) + " dari " + totalItems + " pesanan</p>";
+        if (totalPages > 1) {
+          html += '<div class="pager-btns">' +
+            '<button type="button" data-page="prev" aria-label="Halaman sebelumnya"' + (S.orderPage <= 1 ? " disabled" : "") + ">‹</button>";
+          pagerPageList(S.orderPage, totalPages).forEach(function (p) {
+            if (p === "…") html += '<span class="pager-dots">…</span>';
+            else html += '<button type="button" data-page="' + p + '"' + (p === S.orderPage ? ' class="active"' : "") + ">" + p + "</button>";
+          });
+          html += '<button type="button" data-page="next" aria-label="Halaman berikutnya"' + (S.orderPage >= totalPages ? " disabled" : "") + ">›</button></div>";
+        }
+        el.innerHTML = html;
+        el.querySelectorAll("button[data-page]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var v = b.getAttribute("data-page");
+            if (v === "prev") S.orderPage = Math.max(1, S.orderPage - 1);
+            else if (v === "next") S.orderPage = Math.min(totalPages, S.orderPage + 1);
+            else S.orderPage = Number(v) || 1;
+            saveViewState();
+            renderOrders();
+            var listEl = $("ordersList");
+            if (listEl) listEl.scrollIntoView({ block: "start" });
+          });
+        });
+      }
+      /* Pastikan pesanan tertentu terlihat di daftar: pindah ke tab yang benar,
+         longgarkan filter lain bila perlu, lalu buka halaman yang memuatnya.
+         Dipakai saat pesanan dibuka dari Dashboard atau dipulihkan saat refresh. */
+      function ensureOrderVisible(o) {
+        if (!o) return;
+        S.orderTab = isOrderFinal(o) ? "selesai" : "aktif";
+        var list = filteredOrders();
+        if (list.indexOf(o) < 0) {
+          S.orderKind = "semua";
+          $("orderStageFilter").value = "semua";
+          $("orderSearch").value = "";
+          document.querySelectorAll("#orderKindSeg button").forEach(function (b) {
+            b.classList.toggle("active", b.getAttribute("data-kind") === "semua");
+          });
+          list = filteredOrders();
+        }
+        var idx = list.indexOf(o);
+        S.orderPage = idx >= 0 ? Math.floor(idx / ORDERS_PER_PAGE) + 1 : 1;
+      }
+      function renderOrders() {
+        updateOrderTabs();
+        if (!S.booted) { $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>'; renderOrdersPager(0, 1, 0, 0); return; }
+        var list = filteredOrders();
         if (!list.length) {
-          $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan di filter ini</b>Pesanan baru dari toko pembeli akan muncul di sini otomatis.</div>';
+          $("ordersList").innerHTML = S.orderTab === "selesai"
+            ? '<div class="empty-box"><b>Belum ada pesanan selesai</b>Pesanan yang sudah Selesai atau Dibatalkan akan tampil di sini.</div>'
+            : '<div class="empty-box"><b>Tidak ada pesanan aktif di filter ini</b>Pesanan baru dari toko pembeli akan muncul di sini otomatis.</div>';
+          renderOrdersPager(0, 1, 0, 0);
           return;
         }
-        $("ordersList").innerHTML = list.map(function (o) { return orderCardHtml(o, false); }).join("");
+        var totalPages = Math.max(1, Math.ceil(list.length / ORDERS_PER_PAGE));
+        if (S.orderPage > totalPages) S.orderPage = totalPages;
+        if (S.orderPage < 1) S.orderPage = 1;
+        var start = (S.orderPage - 1) * ORDERS_PER_PAGE;
+        var pageItems = list.slice(start, start + ORDERS_PER_PAGE);
+        $("ordersList").innerHTML = pageItems.map(function (o) { return orderCardHtml(o, false); }).join("");
         wireOrderCards($("ordersList"));
+        renderOrdersPager(list.length, totalPages, start, pageItems.length);
       }
 
       /* ================= AKSI PESANAN ================= */
@@ -1616,6 +1733,8 @@
           if (S.currentView === "dashboard") {
             S.openOrders[o.id] = true;
             if (S.unseen[o.id]) delete S.unseen[o.id];
+            ensureOrderVisible(o);
+            saveViewState();
             switchView("orders");
             renderOrders(); renderDashboard(); updateBadges();
             setTimeout(function () {
@@ -2385,11 +2504,23 @@
         document.querySelectorAll(".tab").forEach(function (t) {
           t.addEventListener("click", function () { switchView(t.getAttribute("data-view")); });
         });
-        document.querySelectorAll("#view-orders .seg button").forEach(function (b) {
+        document.querySelectorAll("#orderTabSeg button").forEach(function (b) {
           b.addEventListener("click", function () {
-            document.querySelectorAll("#view-orders .seg button").forEach(function (x) { x.classList.remove("active"); });
+            S.orderTab = b.getAttribute("data-otab");
+            S.orderPage = 1;
+            /* Ganti tab = mulai bersih: filter tahap kembali ke Semua tahap,
+               supaya pilihan tahap dari tab sebelah tidak membuat daftar tampak kosong */
+            $("orderStageFilter").value = "semua";
+            saveViewState();
+            renderOrders();
+          });
+        });
+        document.querySelectorAll("#orderKindSeg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            document.querySelectorAll("#orderKindSeg button").forEach(function (x) { x.classList.remove("active"); });
             b.classList.add("active");
             S.orderKind = b.getAttribute("data-kind");
+            S.orderPage = 1;
             saveViewState();
             renderOrders();
           });
@@ -2408,8 +2539,8 @@
             renderProducts();
           });
         });
-        $("orderStageFilter").addEventListener("change", function () { saveViewState(); renderOrders(); });
-        $("orderSearch").addEventListener("input", renderOrders);
+        $("orderStageFilter").addEventListener("change", function () { S.orderPage = 1; saveViewState(); renderOrders(); });
+        $("orderSearch").addEventListener("input", function () { S.orderPage = 1; renderOrders(); });
         $("prodSearch").addEventListener("input", renderProducts);
         $("prodCatFilter").addEventListener("change", function () { saveViewState(); renderProducts(); });
         $("addProductBtn").addEventListener("click", function () { openProductForm(null); });
