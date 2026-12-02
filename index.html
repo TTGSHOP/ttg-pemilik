@@ -579,6 +579,52 @@
         pollTimer: null, cdTimer: null
       };
 
+      /* ================= POSISI TAMPILAN (menetap saat refresh) ================= */
+      var VIEW_STATE_KEY = "ttg_pemilik_view_v1";
+      function saveViewState() {
+        try {
+          var st = {
+            view: S.currentView,
+            prodKind: S.prodKind,
+            prodSub: S.prodSub,
+            orderKind: S.orderKind,
+            openOrders: Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; }),
+            openThreadId: S.openThreadId || null,
+            orderStage: (document.getElementById("orderStageFilter") ? document.getElementById("orderStageFilter").value : "semua"),
+            prodCat: (document.getElementById("prodCatFilter") ? document.getElementById("prodCatFilter").value : "semua")
+          };
+          localStorage.setItem(VIEW_STATE_KEY, JSON.stringify(st));
+        } catch (e) {}
+      }
+      function loadViewState() {
+        try {
+          var raw = localStorage.getItem(VIEW_STATE_KEY);
+          if (!raw) return null;
+          var parsed = JSON.parse(raw);
+          return (parsed && typeof parsed === "object") ? parsed : null;
+        } catch (e) { return null; }
+      }
+      function applySavedViewState() {
+        var st = loadViewState();
+        if (!st) return;
+        if (["dashboard", "orders", "products", "chat", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
+        if (typeof st.prodSub === "string" && st.prodSub) S.prodSub = st.prodSub;
+        if (["semua", "jasa", "thrifting"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
+        if (Array.isArray(st.openOrders)) {
+          S.openOrders = {};
+          st.openOrders.forEach(function (id) { if (id) S.openOrders[id] = true; });
+        }
+        try {
+          if (st.orderStage && document.getElementById("orderStageFilter")) document.getElementById("orderStageFilter").value = st.orderStage;
+          if (st.prodCat && document.getElementById("prodCatFilter")) document.getElementById("prodCatFilter").value = st.prodCat;
+          document.querySelectorAll("#view-orders .seg button").forEach(function (b) {
+            b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
+          });
+          if (S.currentView === "chat" && st.openThreadId) S.openThreadId = st.openThreadId;
+        } catch (e) {}
+      }
+
       /* ================= HELPER ================= */
       function $(id) { return document.getElementById(id); }
       function esc(s) {
@@ -830,7 +876,27 @@
         S.user = user;
         $("loginView").classList.add("hidden");
         $("appView").classList.remove("hidden");
-        loadAll(true);
+        applySavedViewState();
+        var targetView = S.currentView || "dashboard";
+        loadAll(true).then(function () {
+          switchView(targetView);
+          /* Bila tab tersimpan adalah Live Chat dan ada utas yang sedang dibuka, tampilkan lagi utasnya */
+          if (targetView === "chat" && S.openThreadId) {
+            var t = (typeof threadById === "function") ? threadById(S.openThreadId) : null;
+            if (t) openThread(S.openThreadId);
+            else { S.openThreadId = null; saveViewState(); renderThreadList(); }
+          }
+          /* Bila ada detail pesanan yang sedang dibuka, gulir ke pesanan itu */
+          if (targetView === "orders") {
+            var openIds = Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; });
+            if (openIds.length) {
+              setTimeout(function () {
+                var el = document.querySelector('#ordersList .order-card[data-oid="' + openIds[0] + '"]');
+                if (el) el.scrollIntoView({ block: "start" });
+              }, 60);
+            }
+          }
+        });
         startPolling();
       }
       function exitApp() {
@@ -981,6 +1047,7 @@
       /* ================= NAVIGASI ================= */
       function switchView(name) {
         S.currentView = name;
+        saveViewState();
         ["dashboard", "orders", "products", "chat", "settings"].forEach(function (v) {
           $("view-" + v).classList.toggle("hidden", v !== name);
         });
@@ -1289,6 +1356,7 @@
           }
           S.openOrders[o.id] = !S.openOrders[o.id];
           if (S.openOrders[o.id] && S.unseen[o.id]) { delete S.unseen[o.id]; }
+          saveViewState();
           rerenderOrderViews();
           return;
         }
@@ -1420,6 +1488,7 @@
               if (res && res.error) throw res.error;
               S.orders = S.orders.filter(function (x) { return x.id !== o.id; });
               delete S.openOrders[o.id];
+              saveViewState();
               delete S.unseen[o.id];
               delete S.knownOrderIds[o.id];
               closeModal();
@@ -1799,6 +1868,7 @@
       }
       function openThread(id) {
         S.openThreadId = id;
+        saveViewState();
         S.openThread = threadById(id);
         S.openMsgs = [];
         if (S.openThread) S.threadSeen[S.openThread.id] = Number(S.openThread.msg_count) || 0;
@@ -1811,6 +1881,7 @@
       }
       function closeThread() {
         S.openThreadId = null; S.openThread = null; S.openMsgs = [];
+        saveViewState();
         S.chatAttach = null;
         $("chatAttachInfo").classList.add("hidden");
         renderThreadList();
@@ -2028,25 +2099,28 @@
             document.querySelectorAll("#view-orders .seg button").forEach(function (x) { x.classList.remove("active"); });
             b.classList.add("active");
             S.orderKind = b.getAttribute("data-kind");
+            saveViewState();
             renderOrders();
           });
         });
         document.querySelectorAll("#prodKindSeg button").forEach(function (b) {
           b.addEventListener("click", function () {
             S.prodKind = b.getAttribute("data-pkind");
+            saveViewState();
             renderProducts();
           });
         });
         document.querySelectorAll("#prodSubChips button").forEach(function (b) {
           b.addEventListener("click", function () {
             S.prodSub = b.getAttribute("data-sub");
+            saveViewState();
             renderProducts();
           });
         });
-        $("orderStageFilter").addEventListener("change", renderOrders);
+        $("orderStageFilter").addEventListener("change", function () { saveViewState(); renderOrders(); });
         $("orderSearch").addEventListener("input", renderOrders);
         $("prodSearch").addEventListener("input", renderProducts);
-        $("prodCatFilter").addEventListener("change", renderProducts);
+        $("prodCatFilter").addEventListener("change", function () { saveViewState(); renderProducts(); });
         $("addProductBtn").addEventListener("click", function () { openProductForm(null); });
 
         /* Pengaturan */
