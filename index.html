@@ -215,6 +215,9 @@
       .otabs .otab-count{background:#fff;color:var(--navy);font-size:12px;font-weight:800;min-width:24px;height:24px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;padding:0 7px}
       .otabs button.active .otab-count{background:var(--gold);color:#fff}
       .otabs button:not(.active) .otab-count{background:var(--navy-soft);border:1px solid var(--line)}
+      @media (max-width:480px){.otabs button{font-size:13.5px;padding:9px 4px;gap:5px}.otabs .otab-count{min-width:21px;height:21px;font-size:11px;padding:0 5px}}
+      .oc-cancel{margin-top:10px;background:var(--red-soft);border:1px solid #efc4c1;border-radius:10px;padding:9px 11px;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
+      .oc-cancel b{color:var(--red)}
       #ordersList,.order-card{scroll-margin-top:136px}
       .pager{margin-top:4px}
       .pager-info{text-align:center;font-size:13px;color:var(--ink-2);margin:2px 0 10px}
@@ -509,10 +512,11 @@
         <!-- ===== ORDERS ===== -->
         <section id="view-orders" class="hidden">
           <h2 class="view-title">Kelola Pesanan</h2>
-          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan; pesanan yang sudah <b>Selesai</b> atau <b>Dibatalkan</b> pindah ke tab Selesai. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund.</p>
-          <div class="otabs" id="orderTabSeg" role="tablist" aria-label="Tab pesanan aktif dan selesai">
+          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan, tab <b>Selesai</b> hanya berisi pesanan yang sudah Selesai, dan tab <b>Pembatalan</b> berisi pesanan yang Dibatalkan beserta alasan pembatalannya. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund.</p>
+          <div class="otabs" id="orderTabSeg" role="tablist" aria-label="Tab pesanan aktif, selesai, dan pembatalan">
             <button type="button" data-otab="aktif" class="active">Aktif <span class="otab-count" id="otabCountAktif">0</span></button>
             <button type="button" data-otab="selesai">Selesai <span class="otab-count" id="otabCountSelesai">0</span></button>
+            <button type="button" data-otab="pembatalan">Pembatalan <span class="otab-count" id="otabCountPembatalan">0</span></button>
           </div>
           <div class="seg" id="orderKindSeg" role="tablist" aria-label="Jenis pesanan">
             <button type="button" data-kind="semua" class="active">Semua</button>
@@ -991,7 +995,7 @@
         if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
         if (typeof st.prodSub === "string" && st.prodSub) S.prodSub = st.prodSub;
         if (["semua", "jasa", "thrifting"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
-        if (st.orderTab === "aktif" || st.orderTab === "selesai") S.orderTab = st.orderTab;
+        if (st.orderTab === "aktif" || st.orderTab === "selesai" || st.orderTab === "pembatalan") S.orderTab = st.orderTab;
         if (typeof st.orderPage === "number" && st.orderPage >= 1) S.orderPage = Math.floor(st.orderPage);
         if (Array.isArray(st.openOrders)) {
           S.openOrders = {};
@@ -1604,6 +1608,7 @@
           '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
           '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>" +
           '<ul class="oc-items">' + items + "</ul>" + totals +
+          (o.status === "Dibatalkan" ? '<div class="oc-cancel"><b>Alasan pembatalan:</b> ' + esc(o.cancelReason || "Tidak ada alasan tertulis") + "</div>" : "") +
           '<div class="oc-chips">' + payChip(o.payStatus) + statusChip(o) + countdownChip(o) +
           (o.refundReq === "Diminta" ? '<span class="chip pay-belum">↩️ Minta Refund</span>' : "") +
           (o.revisionPending ? '<span class="chip pay-menunggu">✏️ Ada Revisi</span>' : "") +
@@ -1755,34 +1760,46 @@
           if (proof) proof.addEventListener("click", function () { openViewer(proof.getAttribute("src")); });
         });
       }
-      /* Pesanan dianggap tuntas (masuk tab Selesai) bila statusnya Selesai atau Dibatalkan;
-         selain itu pesanan masih berjalan dan tampil di tab Aktif. */
+      /* Tab pesanan: Aktif = masih berjalan, Selesai = hanya status Selesai,
+         Pembatalan = hanya status Dibatalkan. isOrderFinal tetap berarti
+         status final (Selesai/Dibatalkan) untuk penguncian status. */
       function isOrderFinal(o) { return o.status === "Selesai" || o.status === "Dibatalkan"; }
+      function orderTabOf(o) {
+        if (o.status === "Dibatalkan") return "pembatalan";
+        if (o.status === "Selesai") return "selesai";
+        return "aktif";
+      }
       function filteredOrders() {
         var kind = S.orderKind;
         var stage = $("orderStageFilter").value;
         var q = ($("orderSearch").value || "").toLowerCase().trim();
-        var wantFinal = S.orderTab === "selesai";
+        var wantTab = (S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : "aktif";
         return S.orders.filter(function (o) {
-          if (isOrderFinal(o) !== wantFinal) return false;
+          if (orderTabOf(o) !== wantTab) return false;
           if (kind !== "semua" && o.kind !== kind) return false;
           if (stage === "menunggu") { if (o.payStatus !== "Menunggu Verifikasi") return false; }
           else if (stage === "refund") { if (o.refundReq !== "Diminta") return false; }
           else if (stage === "lewat") { if (!isOverdue(o)) return false; }
           else if (stage !== "semua") { if (o.status !== stage) return false; }
           if (q) {
-            var hay = ((o.no || "") + " " + (o.name || "") + " " + ((o.addrParts && o.addrParts.hp) || "")).toLowerCase();
+            var hay = ((o.no || "") + " " + (o.name || "") + " " + ((o.addrParts && o.addrParts.hp) || "") + " " + (o.cancelReason || "")).toLowerCase();
             if (hay.indexOf(q) < 0) return false;
           }
           return true;
         });
       }
       function updateOrderTabs() {
-        var aktifN = 0, selesaiN = 0;
-        S.orders.forEach(function (o) { if (isOrderFinal(o)) selesaiN++; else aktifN++; });
-        var ca = $("otabCountAktif"), cs = $("otabCountSelesai");
+        var aktifN = 0, selesaiN = 0, batalN = 0;
+        S.orders.forEach(function (o) {
+          var t = orderTabOf(o);
+          if (t === "pembatalan") batalN++;
+          else if (t === "selesai") selesaiN++;
+          else aktifN++;
+        });
+        var ca = $("otabCountAktif"), cs = $("otabCountSelesai"), cb = $("otabCountPembatalan");
         if (ca) ca.textContent = aktifN;
         if (cs) cs.textContent = selesaiN;
+        if (cb) cb.textContent = batalN;
         document.querySelectorAll("#orderTabSeg button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-otab") === S.orderTab);
         });
@@ -1830,7 +1847,7 @@
          Dipakai saat pesanan dibuka dari Dashboard atau dipulihkan saat refresh. */
       function ensureOrderVisible(o) {
         if (!o) return;
-        S.orderTab = isOrderFinal(o) ? "selesai" : "aktif";
+        S.orderTab = orderTabOf(o);
         var list = filteredOrders();
         if (list.indexOf(o) < 0) {
           S.orderKind = "semua";
@@ -1849,9 +1866,13 @@
         if (!S.booted) { $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>'; renderOrdersPager(0, 1, 0, 0); return; }
         var list = filteredOrders();
         if (!list.length) {
-          $("ordersList").innerHTML = S.orderTab === "selesai"
-            ? '<div class="empty-box"><b>Belum ada pesanan selesai</b>Pesanan yang sudah Selesai atau Dibatalkan akan tampil di sini.</div>'
-            : '<div class="empty-box"><b>Tidak ada pesanan aktif di filter ini</b>Pesanan baru dari toko pembeli akan muncul di sini otomatis.</div>';
+          if (S.orderTab === "pembatalan") {
+            $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan dibatalkan</b>Pesanan yang dibatalkan pembeli akan tampil di sini beserta alasan pembatalannya.</div>';
+          } else if (S.orderTab === "selesai") {
+            $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan selesai</b>Pesanan yang sudah Selesai akan tampil di sini. Pesanan yang Dibatalkan ada di tab Pembatalan.</div>';
+          } else {
+            $("ordersList").innerHTML = '<div class="empty-box"><b>Tidak ada pesanan aktif di filter ini</b>Pesanan baru dari toko pembeli akan muncul di sini otomatis.</div>';
+          }
           renderOrdersPager(0, 1, 0, 0);
           return;
         }
