@@ -1888,17 +1888,24 @@
         var daysInMonth = new Date(y, m + 1, 0).getDate();
         var paid = monthOrders(key).paid;
         if (S.reportGran === "minggu") {
-          var weeks = [], labels = ["1–7", "8–14", "15–21", "22–28", "29–" + daysInMonth];
-          for (var w = 0; w < 5; w++) {
-            if (w === 4 && daysInMonth <= 28) break;
-            weeks.push({ label: "Minggu " + (w + 1) + " (" + labels[w] + " " + MONTH_NAMES[m] + ")", xLabel: "Mgg " + (w + 1), value: 0 });
+          /* Minggu kalender Senin–Minggu: minggu ke-1 adalah pekan (Senin–Minggu)
+             yang memuat tanggal 1, jadi bisa mulai di akhir bulan sebelumnya. */
+          var firstDow = (new Date(y, m, 1).getDay() + 6) % 7; /* 0 = Senin … 6 = Minggu */
+          var firstMondayUTC = Date.UTC(y, m, 1 - firstDow);
+          var nWeeks = Math.ceil((firstDow + daysInMonth) / 7);
+          var weeks = [];
+          for (var w = 0; w < nWeeks; w++) {
+            var ws = new Date(y, m, 1 - firstDow + w * 7);
+            var we = new Date(y, m, 1 - firstDow + w * 7 + 6);
+            var rng = ws.getDate() + " " + MONTH_NAMES[ws.getMonth()].slice(0, 3) + " – " + we.getDate() + " " + MONTH_NAMES[we.getMonth()].slice(0, 3);
+            weeks.push({ label: "Minggu " + (w + 1) + " (" + rng + ")", xLabel: "Mgg " + (w + 1), value: 0 });
           }
           paid.forEach(function (o) {
-            var d = new Date(o.created).getDate();
-            var idx = Math.min(4, Math.floor((d - 1) / 7));
+            var dt = new Date(o.created);
+            var idx = Math.floor(Math.round((Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()) - firstMondayUTC) / 86400000) / 7);
             if (weeks[idx]) weeks[idx].value += Number(o.total) || 0;
           });
-          return { data: weeks, showValues: true, note: "Omzet per minggu di bulan " + monthLabel(key) + " (minggu dihitung per tanggal: 1–7, 8–14, 15–21, 22–28, 29–akhir bulan)." };
+          return { data: weeks, showValues: true, note: "Omzet per minggu di bulan " + monthLabel(key) + " (minggu kalender Senin–Minggu; minggu pertama bisa mulai di akhir bulan sebelumnya)." };
         }
         if (S.reportGran === "bulan") {
           var out = [];
@@ -1988,12 +1995,21 @@
         return { paid: mo.paid.map(rowOf), pending: mo.pending.map(rowOf), omzet: sumTotal(mo.paid), pendingTotal: sumTotal(mo.pending), selesai: mo.selesai };
       }
       function downloadBlob(content, filename, mime) {
-        var blob = new Blob([content], { type: mime });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url; a.download = filename;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        /* Mengembalikan true hanya bila unduhan benar-benar terpicu. Bila gagal
+           (blob kosong / browser menolak klik unduhan) kembalikan false, supaya
+           pemanggil tidak menampilkan pesan "diunduh" palsu. */
+        try {
+          var blob = (typeof Blob !== "undefined" && content instanceof Blob) ? content : new Blob([content], { type: mime });
+          if (!blob || blob.size === 0) return false;
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url; a.download = filename; a.rel = "noopener";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          return true;
+        } catch (e) { return false; }
       }
       function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
       function buildReportCSV(key) {
@@ -2015,29 +2031,110 @@
         L.push(["", "", "", "", "", "", csvCell("TOTAL MENUNGGU"), "", "", r.pendingTotal].join(","));
         return "\uFEFF" + L.join("\r\n");
       }
-      function buildReportXLS(key) {
-        var r = reportRows(key);
-        function tbl(rows) {
-          return rows.map(function (x) {
-            return "<tr><td>" + esc(x.tanggal) + "</td><td>" + esc(x.no) + "</td><td>" + esc(x.pembeli) + "</td><td>" + esc(x.jenis) + "</td><td>" + esc(x.item) + "</td><td>" + esc(x.status) + "</td><td>" + esc(x.bayar) + "</td><td>" + x.subtotal + "</td><td>" + x.ongkir + "</td><td>" + x.total + "</td></tr>";
-          }).join("");
+      /* ---------- XLSX asli: berkas .xlsx adalah ZIP berisi XML (SpreadsheetML).
+         Dibangun manual di sini (ZIP metode "store" + CRC32) supaya unduhan
+         benar-benar Excel asli — bukan lagi tabel HTML bernama .xls yang
+         bermasalah dibuka di HP. Tanpa pustaka luar, jadi tetap jalan luring. */
+      var CRC_TABLE = null;
+      function crc32(bytes) {
+        if (!CRC_TABLE) {
+          CRC_TABLE = [];
+          for (var n = 0; n < 256; n++) {
+            var c = n;
+            for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+            CRC_TABLE[n] = c >>> 0;
+          }
         }
-        var head = "<tr><th>Tanggal</th><th>No Pesanan</th><th>Pembeli</th><th>Jenis</th><th>Item</th><th>Status</th><th>Status Bayar</th><th>Subtotal</th><th>Ongkir</th><th>Total</th></tr>";
-        return '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>' +
-          "<h3>Laporan Pembukuan TTG — " + esc(monthLabel(key)) + "</h3>" +
-          "<p>Omzet (Sudah Bayar saja): <b>" + esc(rp(r.omzet)) + "</b> · Pesanan lunas: <b>" + r.paid.length + "</b> · Selesai: <b>" + r.selesai + "</b><br>" +
-          "Menunggu pembayaran (belum dihitung omzet): <b>" + r.pending.length + " pesanan · " + esc(rp(r.pendingTotal)) + "</b></p>" +
-          "<h4>Pesanan Lunas (masuk omzet)</h4><table border='1'>" + head + tbl(r.paid) +
-          '<tr><td colspan="7"><b>TOTAL OMZET</b></td><td></td><td></td><td><b>' + r.omzet + "</b></td></tr></table>" +
-          "<h4>Menunggu Pembayaran (bukan pemasukan — untuk follow-up pembeli)</h4><table border='1'>" + head + tbl(r.pending) +
-          '<tr><td colspan="7"><b>TOTAL MENUNGGU</b></td><td></td><td></td><td><b>' + r.pendingTotal + "</b></td></tr></table>" +
-          "</body></html>";
+        var crc = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+      }
+      function zipStore(files) {
+        function u16(v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }
+        function u32(v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+        var enc = new TextEncoder(), chunks = [], central = [], offset = 0;
+        files.forEach(function (f) {
+          var name = enc.encode(f.name), data = f.data, crc = crc32(data);
+          /* Tanggal DOS tetap 1980-01-01 (0x21) — cukup valid untuk pembaca ZIP. */
+          var local = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+          chunks.push(new Uint8Array(local), name, data);
+          central.push({ name: name, crc: crc, size: data.length, offset: offset });
+          offset += local.length + name.length + data.length;
+        });
+        var cdStart = offset;
+        central.forEach(function (c) {
+          var rec = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c.crc), u32(c.size), u32(c.size), u16(c.name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset));
+          chunks.push(new Uint8Array(rec), c.name);
+          offset += rec.length + c.name.length;
+        });
+        chunks.push(new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length), u32(offset - cdStart), u32(cdStart), u16(0))));
+        return new Blob(chunks, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      }
+      function colName(i) { var s = ""; i++; while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
+      function xlsxSheetXML(rows) {
+        /* Sel: string | number | { v, bold:true }. Angka ditulis sebagai sel
+           numerik asli (bisa dijumlah di Excel), teks sebagai inline string. */
+        var widths = [12, 16, 22, 13, 44, 14, 16, 12, 10, 13];
+        var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>'];
+        widths.forEach(function (wd, i) { out.push('<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + wd + '" customWidth="1"/>'); });
+        out.push("</cols><sheetData>");
+        rows.forEach(function (row, ri) {
+          if (!row) { out.push('<row r="' + (ri + 1) + '"/>'); return; }
+          var cells = "";
+          row.forEach(function (cell, ci) {
+            if (cell === null || cell === undefined || cell === "") return;
+            var bold = typeof cell === "object";
+            var v = bold ? cell.v : cell;
+            var st = bold ? ' s="1"' : "";
+            var ref = colName(ci) + (ri + 1);
+            if (typeof v === "number") cells += '<c r="' + ref + '"' + st + "><v>" + v + "</v></c>";
+            else cells += '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + esc(v) + "</t></is></c>";
+          });
+          out.push('<row r="' + (ri + 1) + '">' + cells + "</row>");
+        });
+        out.push("</sheetData></worksheet>");
+        return out.join("");
+      }
+      function buildReportXLSX(key) {
+        var r = reportRows(key);
+        var B = function (v) { return { v: v, bold: true }; };
+        var head = ["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(B);
+        function xrow(x) { return [x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total]; }
+        var rows = [];
+        rows.push([B("Laporan Pembukuan TTG — " + monthLabel(key))]);
+        rows.push(["Omzet (Sudah Bayar saja)", r.omzet]);
+        rows.push(["Pesanan lunas", r.paid.length, "Selesai", r.selesai]);
+        rows.push(["Menunggu pembayaran (belum dihitung omzet)", r.pending.length, "Nominal", r.pendingTotal]);
+        rows.push(null);
+        rows.push([B("PESANAN LUNAS (masuk omzet)")]);
+        rows.push(head);
+        r.paid.forEach(function (x) { rows.push(xrow(x)); });
+        rows.push(["", "", "", "", "", "", B("TOTAL OMZET"), "", "", B(r.omzet)]);
+        rows.push(null);
+        rows.push([B("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)")]);
+        rows.push(head);
+        r.pending.forEach(function (x) { rows.push(xrow(x)); });
+        rows.push(["", "", "", "", "", "", B("TOTAL MENUNGGU"), "", "", B(r.pendingTotal)]);
+        var sheetName = monthLabel(key).replace(/[\[\]:*?\/\\]/g, "").slice(0, 31) || "Laporan";
+        var enc = new TextEncoder();
+        function part(name, xml) { return { name: name, data: enc.encode(xml) }; }
+        return zipStore([
+          part("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+          part("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+          part("xl/workbook.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + esc(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+          part("xl/_rels/workbook.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+          part("xl/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'),
+          part("xl/worksheets/sheet1.xml", xlsxSheetXML(rows))
+        ]);
       }
       function downloadReport(key, kind) {
         if (!key) return;
-        if (kind === "csv") downloadBlob(buildReportCSV(key), "laporan-ttg-" + key + ".csv", "text/csv;charset=utf-8");
-        else downloadBlob(buildReportXLS(key), "laporan-ttg-" + key + ".xls", "application/vnd.ms-excel");
-        toast("Laporan " + monthLabel(key) + " diunduh (" + (kind === "csv" ? "CSV" : "Excel") + ").", "ok");
+        var ok;
+        if (kind === "csv") ok = downloadBlob(buildReportCSV(key), "laporan-ttg-" + key + ".csv", "text/csv;charset=utf-8");
+        else ok = downloadBlob(buildReportXLSX(key), "laporan-ttg-" + key + ".xlsx");
+        if (ok) toast("Laporan " + monthLabel(key) + " diunduh (" + (kind === "csv" ? "CSV" : "Excel") + ").", "ok");
+        else toast("Gagal mengunduh laporan " + monthLabel(key) + " — coba lagi, atau periksa izin unduhan di browser.", "err");
       }
       function orderAction(o, act) {
         if (act === "toggle") {
