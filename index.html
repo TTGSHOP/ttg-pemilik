@@ -264,6 +264,16 @@
       .proof-img{width:100%;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
       .status-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
       .status-row .field{margin:0;flex:1;min-width:180px}
+      /* ---------- Form pesanan manual / edit isi pesanan ---------- */
+      .mi-row{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fbfcfe}
+      .mi-row .field{margin-bottom:10px}
+      .mi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .mi-grid .field{margin-bottom:0}
+      .mi-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+      .mi-line{font-weight:700;color:var(--navy);font-size:13.5px}
+      .mo-totals{border-top:1px solid var(--line);padding-top:9px;margin-top:6px;font-size:13.5px}
+      .mo-totals .tr{display:flex;justify-content:space-between;padding:2px 0;color:var(--ink-2)}
+      .mo-totals .tr.grand{font-size:15.5px;font-weight:800;color:var(--navy)}
       .empty-box{background:var(--card);border:1.5px dashed var(--line);border-radius:var(--radius);padding:34px 20px;text-align:center;color:var(--ink-2)}
       .empty-box b{display:block;font-size:16px;color:var(--navy);margin-bottom:4px}
 
@@ -513,6 +523,10 @@
         <section id="view-orders" class="hidden">
           <h2 class="view-title">Kelola Pesanan</h2>
           <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan, tab <b>Selesai</b> hanya berisi pesanan yang sudah Selesai, dan tab <b>Pembatalan</b> berisi pesanan yang Dibatalkan beserta alasan pembatalannya. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+            <button class="btn gold" type="button" id="addManualOrderBtn">+ Buat Pesanan Manual</button>
+            <span style="font-size:12.5px;color:var(--ink-3)">Untuk pesanan yang masuk lewat WhatsApp — tercatat di sini seperti pesanan biasa dan ikut hitungan Laporan.</span>
+          </div>
           <div class="otabs" id="orderTabSeg" role="tablist" aria-label="Tab pesanan aktif, selesai, dan pembatalan">
             <button type="button" data-otab="aktif" class="active">Aktif <span class="otab-count" id="otabCountAktif">0</span></button>
             <button type="button" data-otab="selesai">Selesai <span class="otab-count" id="otabCountSelesai">0</span></button>
@@ -1742,6 +1756,12 @@
           (isOverdue(o) ? '<p style="color:var(--red);font-weight:600;margin-top:7px">⏰ Pesanan ini sudah lewat batas bayar 1×24 jam dan belum lunas — boleh dibatalkan.</p>' : "") +
           "</div>";
 
+        /* Edit isi pesanan (Tahap 6): ubah barang/jumlah/harga/ongkir/alamat/HP
+           tanpa menghapus pesanan — total dihitung ulang saat disimpan. */
+        h += '<div class="detail-block"><h4>Edit Isi Pesanan</h4>' +
+          "<p>Ubah barang, jumlah, harga, ongkir, alamat, atau nomor HP pembeli pada pesanan ini. Total harga dihitung ulang otomatis — pesanan tidak perlu dihapus.</p>" +
+          '<button class="btn small" type="button" data-act="edit" style="margin-top:9px">✏️ Edit Isi Pesanan</button></div>';
+
         h += "</div>";
         return h;
       }
@@ -2312,6 +2332,7 @@
           });
           return;
         }
+        if (act === "edit") { openOrderForm(o); return; }
         if (act === "cancel") { openCancelDialog(o); return; }
         if (act === "delete") { openDeleteOrderDialog(o); return; }
         if (act === "delivery-upload") { openDeliveryDialog(o, false); return; }
@@ -2417,6 +2438,229 @@
             });
           }
         );
+      }
+      /* ================= TAHAP 6: BUAT PESANAN MANUAL & EDIT ISI PESANAN =================
+         Pemilik bisa membuat pesanan sendiri — untuk pesanan yang masuk lewat
+         WhatsApp — dan mengubah isi pesanan yang sudah ada tanpa menghapusnya.
+         Pesanan manual disimpan persis seperti pesanan dari toko pembeli:
+         nomor format TB-YYYYMMDD-XXX (aturan yang sama seperti di toko),
+         status awal "Baru", alur status yang sama (Jasa Online: Baru →
+         Diproses → Selesai; Thrifting: Baru → Diproses → Dikirim → Selesai),
+         dan stok thrifting berkurang saat dibuat / disesuaikan saat diedit —
+         jadi pesanan manual ikut tampil di Kelola Pesanan dan ikut hitungan
+         omzet di Laporan begitu status bayarnya "Sudah Bayar". */
+      function nextOrderNo() {
+        var d = new Date();
+        var prefix = "TB-" + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "-";
+        var max = 0;
+        S.orders.forEach(function (o) {
+          if (o.no && String(o.no).indexOf(prefix) === 0) {
+            var n = parseInt(String(o.no).slice(prefix.length), 10);
+            if (!isNaN(n) && n > max) max = n;
+          }
+        });
+        var seq = max + 1;
+        return prefix + (seq < 10 ? "00" : seq < 100 ? "0" : "") + seq;
+      }
+      function openOrderForm(existing) {
+        var isEdit = !!existing;
+        var kind = isEdit ? (existing.kind || "jasa") : "jasa";
+        var items = isEdit
+          ? (existing.items || []).map(function (it) { return { pid: it.pid ? String(it.pid) : "", name: it.name || "", price: Number(it.price) || 0, qty: Number(it.qty) || 1, img: it.img || "" }; })
+          : [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
+        if (!items.length) items = [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
+        var PAY_METHODS = ["Transfer Bank", "DANA", "Tunai", "Lainnya"];
+        var PAY_STATUSES = ["Belum Bayar", "Menunggu Verifikasi", "Sudah Bayar"];
+        var curPayment = isEdit ? (existing.payment || "Transfer Bank") : "Transfer Bank";
+        if (PAY_METHODS.indexOf(curPayment) < 0) PAY_METHODS = [curPayment].concat(PAY_METHODS);
+        var curPayStatus = isEdit ? (existing.payStatus || "Belum Bayar") : "Belum Bayar";
+        var courierNames = (S.settings && S.settings.shipRates ? S.settings.shipRates : []).map(function (r) { return r.name; });
+        var curCourier = isEdit ? (existing.shipName || "") : "";
+        if (curCourier && courierNames.indexOf(curCourier) < 0) courierNames = [curCourier].concat(courierNames);
+
+        var kindHtml = isEdit
+          ? '<div class="field"><label>Jenis pesanan</label><p style="margin:0">' + (kind === "thrifting" ? '<span class="chip kind-thrift">Thrifting</span>' : '<span class="chip kind-jasa">Jasa Online</span>') + ' <span style="font-size:12.5px;color:var(--ink-3)">— jenis pesanan tidak bisa diubah</span></p></div>'
+          : '<div class="field"><label>Jenis pesanan</label><div class="seg" id="moKindSeg" style="margin-bottom:6px">' +
+            '<button type="button" data-mkind="jasa" class="active">Jasa Online</button>' +
+            '<button type="button" data-mkind="thrifting">Thrifting</button></div>' +
+            '<p class="hint">Jasa Online: Baru → Diproses → Selesai. Thrifting: Baru → Diproses → Dikirim → Selesai, pakai ongkir &amp; resi, stok barang berkurang.</p></div>';
+
+        openModal(
+          "<h3>" + (isEdit ? "Edit Isi Pesanan " + esc(existing.no || "") : "Buat Pesanan Manual") + "</h3>" +
+          '<p class="m-sub">' + (isEdit
+            ? "Ubah isi pesanan ini — total harga dihitung ulang otomatis saat disimpan." + (kind === "thrifting" ? (existing.stockRestored ? " Pesanan ini stoknya sudah dikembalikan, jadi perubahan barang tidak mengubah stok." : " Perubahan barang thrifting otomatis menyesuaikan stok.") : "")
+            : "Catat pesanan yang masuk di luar toko (mis. lewat WhatsApp). Pesanan tersimpan seperti pesanan biasa: masuk Kelola Pesanan, mengikuti alur status yang sama, dan ikut hitungan omzet di Laporan bila status bayarnya Sudah Bayar.") + "</p>" +
+          kindHtml +
+          '<div class="field"><label for="moName">Nama pembeli</label><input class="input" id="moName" type="text" placeholder="Nama pembeli" value="' + esc(isEdit ? existing.name || "" : "") + '" /></div>' +
+          '<div class="field"><label for="moPhone">Nomor HP / WhatsApp pembeli</label><input class="input" id="moPhone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx" value="' + esc(isEdit ? existing.phone || "" : "") + '" /></div>' +
+          '<div class="field"><label for="moAddr">Alamat lengkap</label><textarea class="input" id="moAddr" style="min-height:64px" placeholder="Jalan, desa/kelurahan, kecamatan, kota/kabupaten, provinsi, kode pos">' + esc(isEdit ? existing.addr || "" : "") + "</textarea></div>" +
+          '<div class="field"><label>Barang / jasa yang dipesan</label><div id="moItems"></div>' +
+          '<button class="btn small" type="button" id="moAddItem">+ Tambah Item</button></div>' +
+          '<div id="moShipBlock">' +
+            '<div class="field"><label for="moCourier">Kurir</label><select class="input" id="moCourier"><option value="">— Pilih kurir —</option>' +
+            courierNames.map(function (n) { return '<option value="' + esc(n) + '"' + (n === curCourier ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></div>" +
+            '<div class="field"><label for="moOngkir">Ongkir (Rp)</label><input class="input" id="moOngkir" type="number" min="0" step="500" inputmode="numeric" value="' + (isEdit ? (Number(existing.ongkir) || 0) : 0) + '" /></div>' +
+          "</div>" +
+          '<div class="two-col">' +
+            '<div class="field"><label for="moPayMethod">Metode pembayaran</label><select class="input" id="moPayMethod">' +
+            PAY_METHODS.map(function (m) { return '<option value="' + esc(m) + '"' + (m === curPayment ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select></div>" +
+            '<div class="field"><label for="moPayStatus">Status pembayaran</label><select class="input" id="moPayStatus">' +
+            PAY_STATUSES.map(function (m) { return '<option value="' + esc(m) + '"' + (m === curPayStatus ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select></div>" +
+          "</div>" +
+          '<div class="field"><label for="moNote">Catatan (opsional)</label><input class="input" id="moNote" type="text" placeholder="Catatan untuk pesanan ini…" value="' + esc(isEdit ? existing.note || "" : "") + '" /></div>' +
+          '<div class="mo-totals"><div class="tr"><span>Subtotal</span><span id="moSubtotal">Rp0</span></div>' +
+          '<div class="tr" id="moOngkirTotalRow"><span>Ongkir</span><span id="moOngkirVal">Rp0</span></div>' +
+          '<div class="tr grand"><span>Total</span><span id="moGrand">Rp0</span></div></div>' +
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button>' +
+          '<button class="btn primary" id="mOk" type="button">' + (isEdit ? "Simpan Perubahan" : "Buat Pesanan") + "</button></div>"
+        );
+
+        function formProducts() { return S.products.filter(function (p) { return kind === "thrifting" ? !!p.fisik : !p.fisik; }); }
+        function itemsSubtotal() { return items.reduce(function (s, it) { return s + (Number(it.price) || 0) * (Number(it.qty) || 1); }, 0); }
+        function curOngkir() { return kind === "thrifting" ? Math.max(0, Number(($("moOngkir") || {}).value) || 0) : 0; }
+        function updateTotals() {
+          var sub = itemsSubtotal(), ong = curOngkir();
+          $("moSubtotal").textContent = rp(sub);
+          $("moOngkirVal").textContent = rp(ong);
+          $("moGrand").textContent = rp(sub + ong);
+        }
+        function syncShipBlock() {
+          $("moShipBlock").style.display = kind === "thrifting" ? "" : "none";
+          $("moOngkirTotalRow").style.display = kind === "thrifting" ? "" : "none";
+        }
+        function renderItems() {
+          var prods = formProducts();
+          $("moItems").innerHTML = items.map(function (it, i) {
+            var opts = '<option value="">— Tulis nama manual —</option>' + prods.map(function (p) {
+              return '<option value="' + esc(p.id) + '"' + (String(it.pid) === String(p.id) ? " selected" : "") + ">" + esc(p.name) + (p.price > 0 ? " — " + rp(p.price) : " — Tanya Harga") + (kind === "thrifting" ? " (stok " + p.stock + ")" : "") + "</option>";
+            }).join("");
+            return '<div class="mi-row" data-mi="' + i + '">' +
+              '<div class="field"><label>Pilih dari katalog</label><select class="input" data-f="pid">' + opts + "</select></div>" +
+              '<div class="field"><label>Nama item</label><input class="input" data-f="name" type="text" placeholder="Nama jasa / barang" value="' + esc(it.name) + '" /></div>' +
+              '<div class="mi-grid">' +
+                '<div class="field"><label>Jumlah</label><input class="input" data-f="qty" type="number" min="1" step="1" inputmode="numeric" value="' + (Number(it.qty) || 1) + '" /></div>' +
+                '<div class="field"><label>Harga satuan (Rp)</label><input class="input" data-f="price" type="number" min="0" step="500" inputmode="numeric" value="' + (Number(it.price) || 0) + '" /></div>' +
+              "</div>" +
+              '<div class="mi-foot"><span class="mi-line" data-line>Subtotal: ' + rp((Number(it.price) || 0) * (Number(it.qty) || 1)) + "</span>" +
+              (items.length > 1 ? '<button class="btn ghost-danger small" type="button" data-mi-del>Hapus Item</button>' : "") + "</div></div>";
+          }).join("");
+          $("moItems").querySelectorAll(".mi-row").forEach(function (row) {
+            var i = Number(row.getAttribute("data-mi"));
+            var lineEl = row.querySelector("[data-line]");
+            function updLine() { lineEl.textContent = "Subtotal: " + rp((Number(items[i].price) || 0) * (Number(items[i].qty) || 1)); }
+            row.querySelector('[data-f="pid"]').addEventListener("change", function () {
+              var p = this.value ? prodById(this.value) : null;
+              items[i].pid = this.value || "";
+              if (p) { items[i].name = p.name; items[i].price = Number(p.price) || 0; items[i].img = p.img || ""; }
+              renderItems(); updateTotals();
+            });
+            row.querySelector('[data-f="name"]').addEventListener("input", function () { items[i].name = this.value; });
+            row.querySelector('[data-f="qty"]').addEventListener("input", function () { items[i].qty = Math.max(1, parseInt(this.value, 10) || 1); updLine(); updateTotals(); });
+            row.querySelector('[data-f="price"]').addEventListener("input", function () { items[i].price = Math.max(0, Number(this.value) || 0); updLine(); updateTotals(); });
+            var del = row.querySelector("[data-mi-del]");
+            if (del) del.addEventListener("click", function () { items.splice(i, 1); renderItems(); updateTotals(); });
+          });
+        }
+        renderItems();
+        syncShipBlock();
+        updateTotals();
+
+        if (!isEdit) {
+          document.querySelectorAll("#moKindSeg button").forEach(function (b) {
+            b.addEventListener("click", function () {
+              var nk = b.getAttribute("data-mkind");
+              if (nk === kind) return;
+              kind = nk;
+              document.querySelectorAll("#moKindSeg button").forEach(function (x) { x.classList.toggle("active", x === b); });
+              items = [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
+              renderItems(); syncShipBlock(); updateTotals();
+            });
+          });
+        }
+        $("moAddItem").addEventListener("click", function () { items.push({ pid: "", name: "", price: 0, qty: 1, img: "" }); renderItems(); updateTotals(); });
+        $("moOngkir").addEventListener("input", updateTotals);
+        $("mCancel").addEventListener("click", closeModal);
+        $("mOk").addEventListener("click", function () {
+          var name = $("moName").value.trim();
+          var phone = $("moPhone").value.trim();
+          var addr = $("moAddr").value.trim();
+          if (!name) { toast("Nama pembeli wajib diisi.", "err"); $("moName").focus(); return; }
+          if (!phone) { toast("Nomor HP pembeli wajib diisi.", "err"); $("moPhone").focus(); return; }
+          var cleanItems = [];
+          for (var i = 0; i < items.length; i++) {
+            var nm = (items[i].name || "").trim();
+            if (!nm) { toast("Nama item ke-" + (i + 1) + " masih kosong — pilih dari katalog atau tulis namanya.", "err"); return; }
+            cleanItems.push({ pid: items[i].pid || "", name: nm, price: Math.max(0, Number(items[i].price) || 0), qty: Math.max(1, Number(items[i].qty) || 1), img: items[i].img || "" });
+          }
+          if (!cleanItems.length) { toast("Tambahkan minimal satu item.", "err"); return; }
+          var ong = curOngkir();
+          var sub = cleanItems.reduce(function (s, it) { return s + it.price * it.qty; }, 0);
+          var total = sub + ong;
+          var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
+
+          if (!isEdit) {
+            var now = Date.now();
+            var id = uuid();
+            var o = {
+              id: id, _dbid: id, _token: "", no: nextOrderNo(), name: name, phone: phone, addr: addr,
+              addrParts: { hp: phone }, note: $("moNote").value.trim(), items: cleanItems,
+              total: total, ongkir: ong, subtotal: sub, shipWeightKg: 0,
+              shipName: kind === "thrifting" ? $("moCourier").value : "", shipZone: "",
+              payment: $("moPayMethod").value, status: "Baru", time: fmtDateTime(now), created: now,
+              payStatus: $("moPayStatus").value, proof: "", proofName: "",
+              refundBank: "", refundNo: "", refundName: "", refundReq: "", cancelReason: "",
+              kind: kind, resi: "", revisionLeft: kind === "jasa" ? 3 : 0, revisionExhausted: false,
+              revisionRequests: [], revisionPending: "", stockRestored: false, buyerReceivedAt: ""
+            };
+            var jobs = [saveOrder(o)];
+            if (kind === "thrifting") {
+              var touched = {};
+              cleanItems.forEach(function (it) {
+                var p = it.pid ? prodById(it.pid) : null;
+                if (p) { p.stock = Math.max(0, (Number(p.stock) || 0) - it.qty); touched[p.id] = p; }
+              });
+              Object.keys(touched).forEach(function (k) { jobs.push(saveProductRow(touched[k])); });
+            }
+            Promise.all(jobs).then(function () {
+              S.orders.unshift(o);
+              S.knownOrderIds[o.id] = 1;
+              closeModal();
+              toast("Pesanan manual " + o.no + " dibuat — masuk tab Aktif di Kelola Pesanan.", "ok");
+              ensureOrderVisible(o);
+              saveViewState();
+              rerenderOrderViews();
+            }).catch(function () { closeModal(); rerenderOrderViews(); });
+            return;
+          }
+
+          /* Edit: simpan perubahan ke pesanan yang sama (tidak dihapus/dibuat ulang) */
+          var o2 = existing;
+          var oldItems = o2.items || [];
+          o2.name = name; o2.phone = phone; o2.addr = addr;
+          var ap = {};
+          var oldAp = o2.addrParts || {};
+          Object.keys(oldAp).forEach(function (k) { ap[k] = oldAp[k]; });
+          ap.hp = phone;
+          o2.addrParts = ap;
+          o2.items = cleanItems; o2.ongkir = ong; o2.total = total; o2.subtotal = sub;
+          if (o2.kind === "thrifting") o2.shipName = $("moCourier").value;
+          o2.payment = $("moPayMethod").value;
+          o2.payStatus = $("moPayStatus").value;
+          o2.note = $("moNote").value.trim();
+          var jobs2 = [saveOrder(o2)];
+          if (o2.kind === "thrifting" && !o2.stockRestored) {
+            var touched2 = {};
+            oldItems.forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); touched2[p.id] = p; } });
+            cleanItems.forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p) { p.stock = Math.max(0, (Number(p.stock) || 0) - it.qty); touched2[p.id] = p; } });
+            Object.keys(touched2).forEach(function (k) { jobs2.push(saveProductRow(touched2[k])); });
+          }
+          Promise.all(jobs2).then(function () {
+            closeModal();
+            toast("Isi pesanan " + o2.no + " diperbarui — total sekarang " + rp(o2.total) + ".", "ok");
+            rerenderOrderViews();
+          }).catch(function () { closeModal(); rerenderOrderViews(); });
+        });
+        setTimeout(function () { var i = $("moName"); if (i) i.focus(); }, 60);
       }
       function genDeliveryCode() {
         var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", out = "";
@@ -3181,6 +3425,7 @@
         });
         $("orderStageFilter").addEventListener("change", function () { S.orderPage = 1; saveViewState(); renderOrders(); });
         $("orderSearch").addEventListener("input", function () { S.orderPage = 1; renderOrders(); });
+        $("addManualOrderBtn").addEventListener("click", function () { openOrderForm(null); });
 
         /* Laporan */
         $("repMonthSel").addEventListener("change", function () { S.reportMonth = this.value; saveViewState(); renderReport(); });
