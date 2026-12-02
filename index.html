@@ -14,6 +14,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script>
+      /* Posisi tampilan terakhir dibaca SEKARANG — sebelum tampilan pertama digambar —
+         supaya hasil refresh langsung membuka posisi tersimpan, bukan posisi awal. */
+      (function () {
+        try {
+          var raw = localStorage.getItem("ttg_pemilik_view_v1");
+          if (raw) {
+            var st = JSON.parse(raw);
+            if (st && typeof st === "object") {
+              window.__TTG_SAVED_VIEW = st;
+              if (st.view) document.documentElement.setAttribute("data-saved-view", st.view);
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
     <style>
       :root{
         color-scheme: light;
@@ -250,9 +266,21 @@
       .spin.dark{border-color:rgba(13,42,71,.2);border-top-color:var(--navy)}
       @keyframes rot{to{transform:rotate(360deg)}}
       .loading-box{text-align:center;padding:44px 16px;color:var(--ink-2)}
+
+      /* ---------- Gerbang muat awal (anti loncat saat refresh) ----------
+         Selama class "booting" masih terpasang, login & aplikasi disembunyikan dan
+         hanya layar penahan netral ini yang terlihat. Class dicabut SEKALI saja,
+         setelah posisi tersimpan diterapkan ke DOM — jadi tidak ada tampilan awal
+         yang sempat terlihat lalu berpindah. */
+      .boot-gate{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--ink-2);font-weight:600;font-size:14px}
+      body.booting .boot-gate{display:flex}
+      body.booting #loginView,body.booting #appView{visibility:hidden}
     </style>
   </head>
-  <body>
+  <body class="booting">
+
+    <!-- Layar penahan: terlihat hanya sampai posisi tersimpan diterapkan -->
+    <div class="boot-gate" id="bootGate" aria-hidden="true"><span class="spin dark"></span><span>Memuat aplikasi pemilik…</span></div>
 
     <!-- ================= LOGIN ================= -->
     <section id="loginView" class="login-shell">
@@ -551,7 +579,7 @@
       var SB_URL = "https://lrscmoopyecezuddnkpu.supabase.co";
       var SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxyc2Ntb29weWVjZXp1ZGRua3B1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxNTc3MjcsImV4cCI6MjExMDczMzcyN30.jTpE3zhG9YV-PhRFfPjdmKQ-Dlk2VqsqAr251yuRS9A";
       var OWNER_EMAIL = "putragandara36@gmail.com";
-      var BUYER_BASE = "https://gandara31.github.io/ttg-toko-online/";
+      var BUYER_BASE = "https://ttgshop.github.io/ttg-toko-online/";
       var PAY_LIMIT_MS = 24 * 60 * 60 * 1000;
       var POLL_MS = 45000;
       var JASA_CATS = ["CV", "Undangan", "Pamflet", "Skripsi", "Olah Data", "Transkrip", "PPT", "Edit Foto", "Toko Online"];
@@ -597,12 +625,58 @@
         } catch (e) {}
       }
       function loadViewState() {
+        /* Hasil bacaan skrip awal di <head> (sebelum gambar pertama) dipakai lebih dulu */
+        if (window.__TTG_SAVED_VIEW && typeof window.__TTG_SAVED_VIEW === "object") return window.__TTG_SAVED_VIEW;
         try {
           var raw = localStorage.getItem(VIEW_STATE_KEY);
           if (!raw) return null;
           var parsed = JSON.parse(raw);
           return (parsed && typeof parsed === "object") ? parsed : null;
         } catch (e) { return null; }
+      }
+      /* Terapkan posisi tersimpan ke DOM secara sinkron: tab aktif, section yang tampil,
+         tab Jasa/Thrifting, chip sub-kategori, filter, dan detail chat. Fungsi ini TIDAK
+         memuat data dan TIDAK menggambar ulang daftar — murni mengatur tampilan, jadi
+         aman dipanggil sebelum aplikasi ditampilkan pertama kali. */
+      function applyViewToDom() {
+        var name = S.currentView || "dashboard";
+        ["dashboard", "orders", "products", "chat", "settings"].forEach(function (v) {
+          var sec = $("view-" + v);
+          if (sec) sec.classList.toggle("hidden", v !== name);
+        });
+        document.querySelectorAll(".tab").forEach(function (t) {
+          t.classList.toggle("active", t.getAttribute("data-view") === name);
+        });
+        document.querySelectorAll("#view-orders .seg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
+        });
+        document.querySelectorAll("#prodKindSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-pkind") === S.prodKind);
+        });
+        var chips = $("prodSubChips");
+        if (chips) {
+          chips.classList.toggle("hidden", S.prodKind !== "thrifting");
+          chips.querySelectorAll("button").forEach(function (b) {
+            b.classList.toggle("active", b.getAttribute("data-sub") === S.prodSub);
+          });
+        }
+        var catField = $("prodCatField");
+        if (catField) catField.classList.toggle("hidden", S.prodKind === "thrifting");
+        if (name === "chat") {
+          var hasThread = !!S.openThreadId;
+          var detail = $("threadDetail"), listWrap = $("threadListWrap");
+          if (detail) detail.classList.toggle("hidden", !hasThread);
+          if (listWrap) listWrap.classList.toggle("hidden", hasThread);
+          if (hasThread) {
+            var msgs = $("chatMsgs");
+            if (msgs && !S.openMsgs.length) msgs.innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat percakapan…</div>';
+          }
+        }
+      }
+      /* Cabut layar penahan SEKALI — dipanggil hanya setelah posisi final sudah
+         terpasang di DOM, jadi frame pertama yang terlihat adalah posisi itu. */
+      function clearBootGate() {
+        if (document.body) document.body.classList.remove("booting");
       }
       function applySavedViewState() {
         var st = loadViewState();
@@ -618,11 +692,10 @@
         try {
           if (st.orderStage && document.getElementById("orderStageFilter")) document.getElementById("orderStageFilter").value = st.orderStage;
           if (st.prodCat && document.getElementById("prodCatFilter")) document.getElementById("prodCatFilter").value = st.prodCat;
-          document.querySelectorAll("#view-orders .seg button").forEach(function (b) {
-            b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
-          });
           if (S.currentView === "chat" && st.openThreadId) S.openThreadId = st.openThreadId;
         } catch (e) {}
+        /* Langsung pasang ke DOM saat itu juga — sebelum ada frame aplikasi yang digambar */
+        applyViewToDom();
       }
 
       /* ================= HELPER ================= */
@@ -874,20 +947,35 @@
       }
       function enterApp(user) {
         S.user = user;
-        $("loginView").classList.add("hidden");
-        $("appView").classList.remove("hidden");
+        /* 1) Putuskan & pasang posisi tersimpan ke DOM secara sinkron, SELAGI aplikasi
+              masih tertahan layar penahan — belum ada frame aplikasi yang digambar. */
         applySavedViewState();
         var targetView = S.currentView || "dashboard";
+        S.currentView = targetView;
+        applyViewToDom();
+        /* Tampilkan status memuat di tampilan tujuan itu sendiri (bukan berpindah tampilan) */
+        if (targetView === "products") {
+          $("prodCountNote").textContent = "Memuat produk…";
+          $("productsList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat produk…</div>';
+        }
+        if (targetView === "orders") {
+          $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>';
+        }
+        /* 2) Baru sekarang aplikasi ditampilkan — frame pertamanya SUDAH di posisi
+              tersimpan, lalu layar penahan dicabut. Tidak ada Dashboard singgah dulu. */
+        $("loginView").classList.add("hidden");
+        $("appView").classList.remove("hidden");
+        clearBootGate();
+        /* 3) Data dimuat di latar; hasilnya mengisi tampilan yang sama, tanpa pindah posisi. */
         loadAll(true).then(function () {
-          switchView(targetView);
           /* Bila tab tersimpan adalah Live Chat dan ada utas yang sedang dibuka, tampilkan lagi utasnya */
-          if (targetView === "chat" && S.openThreadId) {
+          if (S.currentView === "chat" && S.openThreadId) {
             var t = (typeof threadById === "function") ? threadById(S.openThreadId) : null;
             if (t) openThread(S.openThreadId);
             else { S.openThreadId = null; saveViewState(); renderThreadList(); }
           }
           /* Bila ada detail pesanan yang sedang dibuka, gulir ke pesanan itu */
-          if (targetView === "orders") {
+          if (S.currentView === "orders") {
             var openIds = Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; });
             if (openIds.length) {
               setTimeout(function () {
@@ -907,6 +995,7 @@
         stopPolling();
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
+        clearBootGate();
         $("loginPass").value = "";
       }
       function guardSession(session) {
@@ -1048,12 +1137,7 @@
       function switchView(name) {
         S.currentView = name;
         saveViewState();
-        ["dashboard", "orders", "products", "chat", "settings"].forEach(function (v) {
-          $("view-" + v).classList.toggle("hidden", v !== name);
-        });
-        document.querySelectorAll(".tab").forEach(function (t) {
-          t.classList.toggle("active", t.getAttribute("data-view") === name);
-        });
+        applyViewToDom();
         if (name === "chat") {
           renderChat();
           loadThreads(false);
@@ -2177,6 +2261,7 @@
       document.addEventListener("DOMContentLoaded", function () {
         wireEvents();
         if (!sb) {
+          clearBootGate();
           loginMsg("Tidak bisa terhubung ke server. Periksa koneksi internet, lalu muat ulang halaman ini.");
           return;
         }
@@ -2184,6 +2269,7 @@
           if (event === "PASSWORD_RECOVERY") {
             $("loginView").classList.remove("hidden");
             $("appView").classList.add("hidden");
+            clearBootGate();
             $("loginForm").classList.add("hidden");
             $("recoveryForm").classList.remove("hidden");
             loginMsg("", "Buat kata sandi baru untuk akun pemilikmu.");
@@ -2194,7 +2280,10 @@
         });
         sb.auth.getSession().then(function (res) {
           if (res.data && res.data.session) guardSession(res.data.session);
-        }).catch(function () {});
+          /* Tidak ada sesi tersimpan: posisi yang diputuskan adalah layar login —
+             cabut layar penahan dan tampilkan login itu sekali, tanpa singgah ke mana-mana. */
+          else clearBootGate();
+        }).catch(function () { clearBootGate(); });
       });
     </script>
   </body>
