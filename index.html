@@ -288,6 +288,9 @@
       .prod-card .p-actions .btn{flex:1}
       .img-preview{width:110px;height:110px;border-radius:12px;object-fit:cover;border:1px solid var(--line);background:#eef2f6}
       .logo-preview{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--gold-soft);background:#eef2f6}
+      .welcome-preview{width:100%;max-width:360px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;border:1.5px solid var(--line);background:#eef2f6;display:block}
+      .welcome-frame{border:1.5px solid var(--line);border-radius:16px;padding:12px;background:#f8fafc;max-width:384px}
+      .welcome-frame .wf-label{font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);text-align:center;margin-bottom:9px}
 
       /* ---------- Chat ---------- */
       .chat-box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;height:min(62dvh,560px)}
@@ -658,7 +661,7 @@
           <form id="settingsForm">
             <div class="panel">
               <h3>Profil Toko</h3>
-              <p class="p-sub">Nama, deskripsi, dan logo yang tampil di toko pembeli.</p>
+              <p class="p-sub">Nama, deskripsi, logo, dan foto sambutan yang tampil di toko pembeli.</p>
               <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px">
                 <img id="setLogoPreview" class="logo-preview" src="assets/img-a83f25c87bb7.webp" alt="Pratinjau logo toko" />
                 <div style="flex:1;min-width:200px">
@@ -674,9 +677,25 @@
                   <p class="hint" style="font-size:12.5px;color:var(--ink-3);margin-top:7px">Logo bawaan = logo pemilik berkunci (emas). Logo tampil bulat di toko pembeli.</p>
                 </div>
               </div>
-              <div class="field" style="margin-bottom:0">
+              <div class="field">
                 <label for="setStoreDesc">Deskripsi toko</label>
                 <textarea class="input" id="setStoreDesc" style="min-height:70px"></textarea>
+              </div>
+              <div style="border-top:1px solid var(--line);margin:4px 0 16px"></div>
+              <div class="field" style="margin-bottom:0">
+                <label>Foto Sambutan</label>
+                <p class="hint" style="font-size:13px;color:var(--ink-2);margin:0 0 12px;line-height:1.55">Foto ini tampil di layar sambutan saat pembeli membuka toko. Kalau belum ada foto yang di-upload, layar sambutan tetap memakai logo toko seperti sekarang.</p>
+                <div class="welcome-frame">
+                  <div class="wf-label">Pratinjau Layar Sambutan Pembeli</div>
+                  <img id="setWelcomePreview" class="welcome-preview" src="assets/img-a83f25c87bb7.webp" alt="Pratinjau foto sambutan toko" />
+                </div>
+                <p id="welcomeStatus" style="font-size:13px;font-weight:700;color:var(--navy);margin:10px 0 0">Saat ini: memakai logo toko (bawaan)</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                  <button class="btn small" type="button" id="welcomeUploadBtn">Upload Foto Sambutan</button>
+                  <input type="file" id="welcomeFile" accept="image/*" class="hidden" />
+                  <button class="btn small" type="button" id="welcomeDefaultBtn">Pakai Foto Bawaan</button>
+                </div>
+                <p class="hint" style="font-size:12.5px;color:var(--ink-3);margin-top:7px">Foto bawaan = logo toko. Foto baru berlaku setelah kamu mengetuk “Simpan Semua Pengaturan” di bawah.</p>
               </div>
             </div>
 
@@ -786,7 +805,7 @@
         reportMonth: "", reportGran: "hari",
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
-        pendingLogo: null, chatAttach: null,
+        pendingLogo: null, pendingWelcome: null, chatAttach: null,
         pollTimer: null, cdTimer: null
       };
 
@@ -1194,11 +1213,12 @@
         return m;
       }
       function applySettingsRow(r) {
-        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)) };
+        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)) };
         if (!r) return st;
         if (typeof r.store_name === "string" && r.store_name) st.storeName = r.store_name;
         if (typeof r.store_desc === "string") st.storeDesc = r.store_desc;
         if (typeof r.store_logo === "string") st.storeLogo = r.store_logo;
+        if (typeof r.welcome_image === "string") st.welcomeImage = r.welcome_image;
         if (typeof r.wa === "string" && r.wa) st.wa = r.wa;
         if (typeof r.mandiri === "string" && r.mandiri) {
           try { var mj = JSON.parse(r.mandiri); if (mj && typeof mj === "object") { st.mandiriNo = mj.no || ""; st.mandiriName = mj.name || ""; } else st.mandiriNo = r.mandiri; }
@@ -1212,6 +1232,7 @@
         return {
           id: "main",
           store_name: st.storeName || "TTG", store_desc: st.storeDesc || "", store_logo: st.storeLogo || "",
+          welcome_image: st.welcomeImage || "",
           wa: st.wa || "", mandiri: JSON.stringify({ no: st.mandiriNo || "", name: st.mandiriName || "" }),
           dana: st.danaNo || "", ship_rates: st.shipRates || [], owner_email: OWNER_EMAIL
         };
@@ -2658,6 +2679,23 @@
       }
 
       /* ================= PENGATURAN ================= */
+      function updateWelcomePreview() {
+        var img = $("setWelcomePreview");
+        if (!img) return;
+        var status = $("welcomeStatus");
+        if (S.pendingWelcome) {
+          img.src = imgURL(S.pendingWelcome);
+          img.style.objectFit = "cover";
+          if (status) status.textContent = "Saat ini: foto sambutan khusus (foto yang kamu upload)";
+        } else {
+          /* Belum ada foto sambutan khusus: pratinjau mengikuti logo toko
+             yang sedang aktif — persis seperti layar sambutan pembeli. */
+          var logoSrc = S.pendingLogo ? imgURL(S.pendingLogo) : (S.settings && S.settings.storeLogo ? imgURL(S.settings.storeLogo) : "assets/img-a83f25c87bb7.webp");
+          img.src = logoSrc;
+          img.style.objectFit = "contain";
+          if (status) status.textContent = "Saat ini: memakai logo toko (bawaan)";
+        }
+      }
       function fillSettingsForm() {
         var st = S.settings; if (!st) return;
         $("setStoreName").value = st.storeName || "";
@@ -2668,6 +2706,8 @@
         $("setDana").value = st.danaNo || "";
         S.pendingLogo = st.storeLogo || "";
         $("setLogoPreview").src = st.storeLogo ? imgURL(st.storeLogo) : "assets/img-a83f25c87bb7.webp";
+        S.pendingWelcome = st.welcomeImage || "";
+        updateWelcomePreview();
         renderRatesForm();
       }
       function renderRatesForm() {
@@ -2691,6 +2731,7 @@
         st.mandiriName = $("setMandiriName").value.trim();
         st.danaNo = $("setDana").value.replace(/[^0-9]/g, "");
         st.storeLogo = S.pendingLogo != null ? S.pendingLogo : (st.storeLogo || "");
+        st.welcomeImage = S.pendingWelcome != null ? S.pendingWelcome : (st.welcomeImage || "");
         document.querySelectorAll("[data-rate]").forEach(function (inp) {
           var i = Number(inp.getAttribute("data-rate")), z = inp.getAttribute("data-zone");
           if (!st.shipRates[i].prices) st.shipRates[i].prices = {};
@@ -3143,13 +3184,30 @@
           fileToDataURL(f, 512, 0.85).then(function (d) {
             S.pendingLogo = d;
             $("setLogoPreview").src = d;
+            if (!S.pendingWelcome) updateWelcomePreview();
             toast("Logo baru siap — jangan lupa klik Simpan Semua Pengaturan.");
           }).catch(function () { toast("Logo tidak bisa dibaca.", "err"); });
+          this.value = "";
         });
         $("logoDefaultBtn").addEventListener("click", function () {
           defaultLogoDataURL().then(function (d) {
-            if (d) { S.pendingLogo = d; $("setLogoPreview").src = d; toast("Logo bawaan (pemilik berkunci) dipilih — klik Simpan untuk menerapkan."); }
+            if (d) { S.pendingLogo = d; $("setLogoPreview").src = d; if (!S.pendingWelcome) updateWelcomePreview(); toast("Logo bawaan (pemilik berkunci) dipilih — klik Simpan untuk menerapkan."); }
           });
+        });
+        $("welcomeUploadBtn").addEventListener("click", function () { $("welcomeFile").click(); });
+        $("welcomeFile").addEventListener("change", function () {
+          var f = this.files[0]; if (!f) return;
+          fileToDataURL(f, 1200, 0.85).then(function (d) {
+            S.pendingWelcome = d;
+            updateWelcomePreview();
+            toast("Foto sambutan baru siap — jangan lupa klik Simpan Semua Pengaturan.");
+          }).catch(function () { toast("Foto sambutan tidak bisa dibaca.", "err"); });
+          this.value = "";
+        });
+        $("welcomeDefaultBtn").addEventListener("click", function () {
+          S.pendingWelcome = "";
+          updateWelcomePreview();
+          toast("Foto sambutan dikembalikan ke bawaan (logo toko) — klik Simpan Semua Pengaturan untuk menerapkan.");
         });
 
         /* Cadangan */
