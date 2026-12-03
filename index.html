@@ -1796,6 +1796,17 @@
           return res;
         });
       }
+      /* Update TERTARGET: hanya kolom items yang ditulis ke baris pesanan
+         ini. Dipakai untuk perubahan status per produk — JANGAN pakai
+         saveOrder di sini, karena upsert seluruh baris dari salinan di
+         memori bisa menimpa data yang lebih baru di server (pernah
+         menghapus bukti pembayaran dan mengembalikan status bayar). */
+      function saveOrderItemsOnly(o) {
+        return sb.from("store_orders").update({ items: o.items || [] }).eq("id", o._dbid || o.id).then(function (res) {
+          if (res.error) throw res.error;
+          return res;
+        });
+      }
       function saveProductRow(p, idx) {
         return sb.from("store_products").upsert(productToRow(p, idx)).then(function (res) {
           if (res.error) { toast("Gagal menyimpan produk: " + res.error.message, "err"); throw res.error; }
@@ -2016,9 +2027,10 @@
       /* ================= STATUS PROSES PER ITEM =================
          Tiap produk di dalam pesanan punya status prosesnya sendiri —
          Belum / Diproses / Selesai — terpisah dari status pesanan
-         keseluruhan. Disimpan di item pesanan (items[].pstatus) lewat
-         saveOrder seperti data pesanan lain, jadi pembeli bisa melihat
-         kemajuan tiap produknya di Riwayat toko pembeli. */
+         keseluruhan. Disimpan di item pesanan pada items[].pstatus DAN
+         items[].istatus (toko pembeli membaca dari istatus) lewat update
+         tertarget hanya kolom items, jadi pembeli bisa melihat kemajuan
+         tiap produknya di Riwayat toko pembeli. */
       var ITEM_PSTATUSES = ["Belum", "Diproses", "Selesai"];
       function itemPstatus(it) {
         return (it && ITEM_PSTATUSES.indexOf(it.pstatus) >= 0) ? it.pstatus : "Belum";
@@ -3663,19 +3675,28 @@
         if (act === "revision-upload") { openDeliveryDialog(o, true); return; }
       }
       /* Ganti status proses satu item di dalam pesanan (Belum / Diproses /
-         Selesai) — tersimpan di items[].pstatus pada pesanan yang sama,
-         terpisah dari status pesanan keseluruhan. */
+         Selesai) — terpisah dari status pesanan keseluruhan. Nilai yang
+         sama ditulis ke items[].pstatus DAN items[].istatus, karena toko
+         pembeli membaca status per produk dari items[].istatus; tanpa
+         itu status di pemilik tidak pernah muncul di sisi pembeli.
+         Penyimpanannya update tertarget HANYA kolom items
+         (saveOrderItemsOnly) — bukan saveOrder seluruh baris — supaya
+         kolom lain (bukti bayar, status bayar, dll.) tidak tertimpa oleh
+         salinan lama di memori. */
       function onItemPstatusChange(o, idx, value, selEl) {
         var it = (o.items || [])[idx];
         if (!it || ITEM_PSTATUSES.indexOf(value) < 0) return;
         var prev = itemPstatus(it);
         if (value === prev) return;
+        var prevIstatus = it.istatus;
         it.pstatus = value;
-        saveOrder(o).then(function () {
+        it.istatus = value;
+        saveOrderItemsOnly(o).then(function () {
           toast("Status proses “" + (it.name || "Item") + "” di " + (o.no || "pesanan ini") + " sekarang: " + value + ".", "ok");
           rerenderOrderViews();
         }).catch(function (e) {
           it.pstatus = prev;
+          it.istatus = prevIstatus;
           if (selEl) selEl.value = prev;
           toast("Gagal menyimpan status item: " + (e && e.message ? e.message : e), "err");
         });
