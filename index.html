@@ -981,7 +981,7 @@
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
         pendingLogo: null, pendingWelcome: null, chatAttach: null,
-        pollTimer: null, cdTimer: null,
+        pollTimer: null, cdTimer: null, ordersFromCache: false,
         /* Tahap 7 — Pembeli & Arsip */
         archivedOrders: [], archivedChats: [], openBuyerKey: null,
         arsipTab: "pesanan", openArsipId: null, openArsipChatId: null, openArsipOrders: {},
@@ -1600,6 +1600,13 @@
         if (targetView === "orders") {
           $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>';
         }
+        /* Cache pesanan perangkat: bila ada daftar pesanan terakhir yang
+           berhasil dimuat dari server, tampilkan SEKARANG juga — daftar
+           pesanan, hitungan tab Aktif/Selesai/Pembatalan, dan Laporan
+           langsung terisi dari cache. Server tetap ditanya seperti biasa
+           di langkah 3 dan hasilnya menimpa tampilan ini begitu sampai. */
+        var hadOrderCache = restoreOrdersCache();
+        if (hadOrderCache) { renderOrders(); renderReport(); updateBadges(); }
         /* 2) Baru sekarang aplikasi ditampilkan — frame pertamanya SUDAH di posisi
               tersimpan, lalu layar penahan dicabut. Tidak ada Dashboard singgah dulu. */
         $("loginView").classList.add("hidden");
@@ -1628,15 +1635,17 @@
           }
         });
         startPolling();
+        startRealtime();
       }
       function exitApp() {
-        S.user = null; S.booted = false;
+        S.user = null; S.booted = false; S.ordersFromCache = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.orderTab = "aktif"; S.orderPage = 1;
         S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
         S.konsStatus = {}; S.konsDetailCache = {}; S.konsFetching = {}; S.openKonsId = null; S.konsStatusRemoteJson = null;
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
+        stopRealtime();
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
         clearBootGate();
@@ -1701,6 +1710,66 @@
         if (!first && newOnes.length) {
           newOnes.forEach(function (o) { toast("🔔 Pesanan baru masuk: " + (o.no || "") + " dari " + (o.name || "pembeli")); });
         }
+        /* Muat dari server berhasil — perbarui cache perangkat dengan
+           daftar terbaru ini (lihat restoreOrdersCache di enterApp). */
+        saveOrdersCache();
+      }
+      /* ================= CACHE PESANAN DI PERANGKAT =================
+         Daftar pesanan terakhir yang BERHASIL dimuat dari server disimpan
+         di perangkat ini (kunci ttg_pemilik_orders_cache_v1). Saat aplikasi
+         dibuka/di-refresh, daftar itu ditampilkan lebih dulu supaya daftar
+         pesanan, hitungan tab Aktif/Selesai/Pembatalan, dan Laporan
+         langsung terisi tanpa menunggu jawaban server; begitu server
+         menjawab, tampilannya ditimpa data terbaru (server tetap sumber
+         kebenaran) dan cache ini diperbarui lagi. Bila belum pernah ada
+         cache, tampilannya seperti sebelumnya (status memuat). */
+      var ORDERS_CACHE_KEY = "ttg_pemilik_orders_cache_v1";
+      function saveOrdersCache() {
+        try {
+          var payload = { v: 1, at: Date.now(), orders: S.orders || [], archived: S.archivedOrders || [] };
+          try { localStorage.setItem(ORDERS_CACHE_KEY, JSON.stringify(payload)); return; } catch (e1) {}
+          /* Kuota perangkat penuh (umumnya karena data gambar bukti bayar
+             yang besar): simpan ulang versi ringannya — daftar, status, dan
+             hitungan tetap instan; gambar bukti menyusul dari server
+             beberapa detik kemudian. */
+          var slim = function (list) {
+            return (list || []).map(function (o) {
+              var c = {}; for (var k in o) c[k] = o[k];
+              if (typeof c.proof === "string" && c.proof.length > 256) c.proof = "";
+              if (Array.isArray(c.items)) c.items = c.items.map(function (it) {
+                if (it && typeof it.img === "string" && it.img.indexOf("data:") === 0) { var d = {}; for (var j in it) d[j] = it[j]; d.img = ""; return d; }
+                return it;
+              });
+              return c;
+            });
+          };
+          localStorage.setItem(ORDERS_CACHE_KEY, JSON.stringify({ v: 1, at: payload.at, orders: slim(payload.orders), archived: slim(payload.archived) }));
+        } catch (e) {}
+      }
+      function restoreOrdersCache() {
+        try {
+          var raw = localStorage.getItem(ORDERS_CACHE_KEY);
+          if (!raw) return false;
+          var parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.orders)) return false;
+          var valid = function (o) { return !!o && o.id != null; };
+          var act = parsed.orders.filter(valid);
+          var arc = Array.isArray(parsed.archived) ? parsed.archived.filter(valid) : [];
+          if (!act.length && !arc.length) return false;
+          S.orders = act;
+          S.archivedOrders = arc;
+          /* Samakan dengan keadaan sesudah muat pertama dari server:
+             id pesanan cache dianggap sudah dikenal (tidak memicu toast
+             "pesanan baru" palsu) dan pesanan berstatus Baru ditandai
+             belum dilihat — persis seperti yang dilakukan ingestOrders
+             pada muat pertama. */
+          act.concat(arc).forEach(function (o) {
+            S.knownOrderIds[o.id] = 1;
+            if (o.status === "Baru") S.unseen[o.id] = 1;
+          });
+          S.ordersFromCache = true;
+          return true;
+        } catch (e) { return false; }
       }
       /* ---------- Arsip chat (Tahap 7) ----------
          Chat yang diakhiri disimpan dulu salinan lengkapnya (utas + semua
@@ -1809,6 +1878,42 @@
         if (S.pollTimer) clearInterval(S.pollTimer);
         if (S.cdTimer) clearInterval(S.cdTimer);
         S.pollTimer = null; S.cdTimer = null;
+      }
+      /* ================= REALTIME (Supabase) =================
+         Langganan perubahan langsung dari server: apa pun yang terjadi di
+         toko pembeli — pesanan baru, bukti bayar diunggah, pesanan
+         dibatalkan, pesan chat baru — memicu pemuatan ulang begitu
+         perubahannya tersimpan di server, tanpa menunggu refresh dan
+         tanpa menunggu penyegaran berkala. Pemuatan ulangnya memakai
+         jalur biasa (loadAll / loadThreads), jadi toast pesanan baru,
+         lencana, dan cache perangkat ikut terbarui seperti selama ini.
+         Penyegaran berkala (POLL_MS) tetap berjalan sebagai cadangan
+         bila koneksi realtime tidak tersedia atau tabelnya belum masuk
+         publikasi realtime di server. */
+      var rtChannel = null, rtOrdersTimer = null, rtChatTimer = null;
+      function startRealtime() {
+        stopRealtime();
+        if (!sb || typeof sb.channel !== "function") return;
+        try {
+          rtChannel = sb.channel("ttg-pemilik-live")
+            .on("postgres_changes", { event: "*", schema: "public", table: "store_orders" }, function () {
+              if (rtOrdersTimer) return;
+              rtOrdersTimer = setTimeout(function () { rtOrdersTimer = null; if (S.user) loadAll(false); }, 500);
+            })
+            .on("postgres_changes", { event: "*", schema: "public", table: "store_chat" }, function () {
+              if (rtChatTimer) return;
+              rtChatTimer = setTimeout(function () { rtChatTimer = null; if (S.user) loadThreads(false); }, 500);
+            })
+            .subscribe();
+        } catch (e) { rtChannel = null; }
+      }
+      function stopRealtime() {
+        if (rtOrdersTimer) { clearTimeout(rtOrdersTimer); rtOrdersTimer = null; }
+        if (rtChatTimer) { clearTimeout(rtChatTimer); rtChatTimer = null; }
+        if (rtChannel) {
+          var ch = rtChannel; rtChannel = null;
+          try { if (sb && typeof sb.removeChannel === "function") sb.removeChannel(ch); else if (ch.unsubscribe) ch.unsubscribe(); } catch (e) {}
+        }
       }
       function saveOrder(o) {
         var row = orderToRow(o);
@@ -2674,7 +2779,7 @@
       }
       function renderOrders() {
         updateOrderTabs();
-        if (!S.booted) { $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>'; renderOrdersPager(0, 1, 0, 0); return; }
+        if (!S.booted && !S.ordersFromCache) { $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>'; renderOrdersPager(0, 1, 0, 0); return; }
         var list = filteredOrders();
         if (!list.length) {
           if (S.orderTab === "pembatalan") {
@@ -2704,7 +2809,7 @@
       }
 
       /* ================= AKSI PESANAN ================= */
-      function rerenderOrderViews() { renderDashboard(); renderOrders(); if (typeof renderBuyers === "function") renderBuyers(); if (typeof renderArsip === "function") renderArsip(); updateBadges(); }
+      function rerenderOrderViews() { renderDashboard(); renderOrders(); if (typeof renderBuyers === "function") renderBuyers(); if (typeof renderArsip === "function") renderArsip(); updateBadges(); saveOrdersCache(); }
 
       /* ================= TAHAP 7: DAFTAR PEMBELI =================
          Daftar terbentuk otomatis dari pesanan yang masuk (S.orders, tidak
