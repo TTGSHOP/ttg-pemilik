@@ -388,6 +388,26 @@
       @keyframes rot{to{transform:rotate(360deg)}}
       .loading-box{text-align:center;padding:44px 16px;color:var(--ink-2)}
 
+      /* ---------- Pembeli & Arsip (Tahap 7) ---------- */
+      .buyer-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+      .buyer-top{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+      .buyer-name{font-weight:800;color:var(--navy);font-size:16px}
+      .buyer-phone{font-size:13.5px;color:var(--ink-2);margin-top:2px}
+      .buyer-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+      .buyer-stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-width:104px;flex:1}
+      .buyer-stat .bs-label{font-size:11.5px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.04em}
+      .buyer-stat .bs-value{font-weight:800;color:var(--navy);font-size:14.5px;margin-top:1px}
+      .buyer-orders{margin-top:13px;border-top:1px solid var(--line);padding-top:11px}
+      .buyer-order-row{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-top:1px dashed var(--line)}
+      .buyer-order-row:first-of-type{border-top:0}
+      .buyer-order-row .bo-main{flex:1;min-width:0}
+      .buyer-order-row .bo-no{font-weight:800;color:var(--navy);font-size:13.5px}
+      .buyer-order-row .bo-meta{font-size:12.5px;color:var(--ink-2);margin-top:1px}
+      .buyer-order-row .bo-total{font-weight:800;color:var(--navy);white-space:nowrap;font-size:13.5px}
+      .chip.archived{background:#eceff3;color:var(--ink-2)}
+      .archived-banner{background:#eceff3;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;color:var(--ink-2);margin-top:10px}
+      .arch-chat-msgs{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:9px;max-height:62dvh;overflow-y:auto}
+
       /* ---------- Laporan / pembukuan ---------- */
       .rep-month-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
       .rep-month-row .field{margin:0;flex:1;min-width:190px}
@@ -491,9 +511,11 @@
         <div class="tabbar-in">
           <button class="tab active" data-view="dashboard" type="button">Dashboard</button>
           <button class="tab" data-view="orders" type="button">Pesanan<span class="bdg hidden" id="bdgOrders">0</span></button>
+          <button class="tab" data-view="pembeli" type="button">Pembeli</button>
           <button class="tab" data-view="laporan" type="button">Laporan</button>
           <button class="tab" data-view="products" type="button">Produk</button>
           <button class="tab" data-view="chat" type="button">Live Chat<span class="bdg hidden" id="bdgChat">0</span></button>
+          <button class="tab" data-view="arsip" type="button">Arsip<span class="bdg hidden" id="bdgArsip">0</span></button>
           <button class="tab" data-view="settings" type="button">Pengaturan</button>
         </div>
       </nav>
@@ -543,7 +565,7 @@
         <!-- ===== ORDERS ===== -->
         <section id="view-orders" class="hidden">
           <h2 class="view-title">Kelola Pesanan</h2>
-          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan, tab <b>Selesai</b> hanya berisi pesanan yang sudah Selesai, dan tab <b>Pembatalan</b> berisi pesanan yang Dibatalkan beserta alasan pembatalannya. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund.</p>
+          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan, tab <b>Selesai</b> hanya berisi pesanan yang sudah Selesai, dan tab <b>Pembatalan</b> berisi pesanan yang Dibatalkan beserta alasan pembatalannya. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund. Pesanan yang dihapus tidak hilang permanen — pindah ke tab <b>Arsip</b>.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
             <button class="btn gold" type="button" id="addManualOrderBtn">+ Buat Pesanan Manual</button>
             <span style="font-size:12.5px;color:var(--ink-3)">Untuk pesanan yang masuk lewat WhatsApp — tercatat di sini seperti pesanan biasa dan ikut hitungan Laporan.</span>
@@ -580,6 +602,21 @@
           </div>
           <div id="ordersList"></div>
           <div id="ordersPager" class="pager"></div>
+        </section>
+
+        <!-- ===== PEMBELI (Tahap 7) ===== -->
+        <section id="view-pembeli" class="hidden">
+          <h2 class="view-title">Daftar Pembeli</h2>
+          <p class="view-sub">Semua orang yang pernah memesan di tokomu — daftar ini terbentuk otomatis dari pesanan yang masuk, pembeli tidak perlu daftar apa-apa. Ketuk satu pembeli untuk melihat semua pesanannya.</p>
+          <div class="filter-row">
+            <div class="field">
+              <label for="buyerSearch">Cari pembeli</label>
+              <input class="input" id="buyerSearch" type="search" placeholder="Nama / nomor WhatsApp…" />
+            </div>
+          </div>
+          <p id="buyerCountNote" style="font-size:13px;color:var(--ink-2);margin:0 0 12px">Memuat pembeli…</p>
+          <div id="buyersList"></div>
+          <div id="buyerDetail" class="hidden"></div>
         </section>
 
         <!-- ===== LAPORAN ===== -->
@@ -663,7 +700,7 @@
         <!-- ===== CHAT ===== -->
         <section id="view-chat" class="hidden">
           <h2 class="view-title">Live Chat Pembeli</h2>
-          <p class="view-sub">Tiap pembeli punya percakapan sendiri — ketuk satu percakapan untuk membuka dan membalasnya. Maksimal 3 obrolan aktif sekaligus, sisanya menunggu antrian. Percakapan tetap tersimpan di sini sampai kamu mengakhirinya.</p>
+          <p class="view-sub">Tiap pembeli punya percakapan sendiri — ketuk satu percakapan untuk membuka dan membalasnya. Maksimal 3 obrolan aktif sekaligus, sisanya menunggu antrian. Percakapan tetap tersimpan di sini sampai kamu mengakhirinya — obrolan yang diakhiri pindah ke tab Arsip beserta semua pesannya, tidak terhapus permanen.</p>
 
           <div id="threadListWrap">
             <div id="threadList"><div class="loading-box"><span class="spin dark"></span> Memuat percakapan…</div></div>
@@ -690,6 +727,18 @@
               <div id="chatAttachInfo" class="hidden" style="padding:0 12px 10px;font-size:13px;color:var(--ink-2)"></div>
             </div>
           </div>
+        </section>
+
+        <!-- ===== ARSIP (Tahap 7) ===== -->
+        <section id="view-arsip" class="hidden">
+          <h2 class="view-title">Arsip</h2>
+          <p class="view-sub">Pesanan yang dihapus dan chat yang diakhiri tidak hilang permanen — semuanya pindah ke sini dan bisa dibuka lagi untuk melihat detailnya.</p>
+          <div class="otabs" id="arsipTabSeg" role="tablist" aria-label="Tab arsip pesanan dan chat">
+            <button type="button" data-atab="pesanan" class="active">Pesanan <span class="otab-count" id="atabCountPesanan">0</span></button>
+            <button type="button" data-atab="chat">Chat <span class="otab-count" id="atabCountChat">0</span></button>
+          </div>
+          <div id="arsipList"></div>
+          <div id="arsipDetail" class="hidden"></div>
         </section>
 
         <!-- ===== SETTINGS ===== -->
@@ -845,7 +894,10 @@
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
         pendingLogo: null, pendingWelcome: null, chatAttach: null,
-        pollTimer: null, cdTimer: null
+        pollTimer: null, cdTimer: null,
+        /* Tahap 7 — Pembeli & Arsip */
+        archivedOrders: [], archivedChats: [], openBuyerKey: null,
+        arsipTab: "pesanan", openArsipId: null, openArsipChatId: null, openArsipOrders: {}
       };
 
       /* ================= POSISI TAMPILAN (menetap saat refresh) ================= */
@@ -863,6 +915,10 @@
             reportGran: S.reportGran,
             openOrders: Object.keys(S.openOrders || {}).filter(function (k) { return S.openOrders[k]; }),
             openThreadId: S.openThreadId || null,
+            openBuyerKey: S.openBuyerKey || null,
+            arsipTab: S.arsipTab || "pesanan",
+            openArsipId: S.openArsipId || null,
+            openArsipChatId: S.openArsipChatId || null,
             orderStage: (document.getElementById("orderStageFilter") ? document.getElementById("orderStageFilter").value : "semua"),
             prodCat: (document.getElementById("prodCatFilter") ? document.getElementById("prodCatFilter").value : "semua")
           };
@@ -977,7 +1033,7 @@
          aman dipanggil sebelum aplikasi ditampilkan pertama kali. */
       function applyViewToDom() {
         var name = S.currentView || "dashboard";
-        ["dashboard", "orders", "laporan", "products", "chat", "settings"].forEach(function (v) {
+        ["dashboard", "orders", "pembeli", "laporan", "products", "chat", "arsip", "settings"].forEach(function (v) {
           var sec = $("view-" + v);
           if (sec) sec.classList.toggle("hidden", v !== name);
         });
@@ -996,6 +1052,26 @@
         document.querySelectorAll("#repGranSeg button").forEach(function (b) {
           b.classList.toggle("active", b.getAttribute("data-gran") === S.reportGran);
         });
+        document.querySelectorAll("#arsipTabSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-atab") === S.arsipTab);
+        });
+        if (name === "pembeli") {
+          var hasBuyer = !!S.openBuyerKey;
+          var bDetail = $("buyerDetail"), bList = $("buyersList");
+          var bNote = $("buyerCountNote");
+          var bSearchWrap = bList ? bList.previousElementSibling : null;
+          if (bDetail) bDetail.classList.toggle("hidden", !hasBuyer);
+          if (bList) bList.classList.toggle("hidden", hasBuyer);
+          if (bNote) bNote.classList.toggle("hidden", hasBuyer);
+        }
+        if (name === "arsip") {
+          var hasArch = !!(S.openArsipId || S.openArsipChatId);
+          var aDetail = $("arsipDetail"), aList = $("arsipList");
+          if (aDetail) aDetail.classList.toggle("hidden", !hasArch);
+          if (aList) aList.classList.toggle("hidden", hasArch);
+          var aSeg = $("arsipTabSeg");
+          if (aSeg) aSeg.classList.toggle("hidden", hasArch);
+        }
         var chips = $("prodSubChips");
         if (chips) {
           chips.classList.toggle("hidden", S.prodKind !== "thrifting");
@@ -1024,7 +1100,11 @@
       function applySavedViewState() {
         var st = loadViewState();
         if (!st) return;
-        if (["dashboard", "orders", "laporan", "products", "chat", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (["dashboard", "orders", "pembeli", "laporan", "products", "chat", "arsip", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (typeof st.openBuyerKey === "string" && st.openBuyerKey) S.openBuyerKey = st.openBuyerKey;
+        if (st.arsipTab === "pesanan" || st.arsipTab === "chat") S.arsipTab = st.arsipTab;
+        if (typeof st.openArsipId === "string" && st.openArsipId) S.openArsipId = st.openArsipId;
+        if (typeof st.openArsipChatId === "string" && st.openArsipChatId) S.openArsipChatId = st.openArsipChatId;
         if (typeof st.reportMonth === "string" && /^\d{4}-\d{2}$/.test(st.reportMonth)) S.reportMonth = st.reportMonth;
         if (["hari", "minggu", "bulan"].indexOf(st.reportGran) >= 0) S.reportGran = st.reportGran;
         if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
@@ -1203,7 +1283,8 @@
           revisionLeft: (typeof r.revision_left === "number" ? r.revision_left : 3),
           revisionExhausted: !!r.revision_exhausted, revisionRequests: r.revision_requests || [],
           revisionPending: x.revisionPending || "", stockRestored: !!r.stock_restored,
-          buyerReceivedAt: x.buyerReceivedAt || ""
+          buyerReceivedAt: x.buyerReceivedAt || "",
+          archived: !!(x.archived || ad.archived), archivedAt: x.archivedAt || ad.archived_at || ""
         };
         if (r.delivery) o.delivery = r.delivery;
         return o;
@@ -1212,7 +1293,7 @@
         var ongkir = Number(o.ongkir) || 0, total = Number(o.total) || 0;
         var refund = {
           bank: o.refundBank || "", no: o.refundNo || "", name: o.refundName || "", req: o.refundReq || "",
-          __x: { revisionPending: o.revisionPending || "", buyerReceivedAt: o.buyerReceivedAt || "" }
+          __x: { revisionPending: o.revisionPending || "", buyerReceivedAt: o.buyerReceivedAt || "", archived: !!o.archived, archivedAt: o.archivedAt || "" }
         };
         if (!o._dbid) o._dbid = uuid();
         var row = {
@@ -1223,7 +1304,7 @@
           items: o.items || [], subtotal: total - ongkir, ongkir: ongkir, total: total,
           status: o.status || "Baru", pay_status: o.payStatus || "Belum Bayar", pay_method: o.payment || "",
           proof: o.proof || "", proof_name: o.proofName || "",
-          address: { addr: o.addr || "", addrParts: o.addrParts || null, phone: o.phone || "", shipName: o.shipName || "", shipZone: o.shipZone || "", shipWeightKg: o.shipWeightKg || 0, time: o.time || "" },
+          address: { addr: o.addr || "", addrParts: o.addrParts || null, phone: o.phone || "", shipName: o.shipName || "", shipZone: o.shipZone || "", shipWeightKg: o.shipWeightKg || 0, time: o.time || "", archived: !!o.archived, archived_at: o.archivedAt || "" },
           note: o.note || "", cancel_reason: o.cancelReason || "", resi: o.resi || "", courier: o.shipName || "",
           refund: refund, refund_requested: o.refundReq === "Diminta",
           revision_left: (typeof o.revisionLeft === "number" ? o.revisionLeft : 3),
@@ -1296,6 +1377,7 @@
       }
       function enterApp(user) {
         S.user = user;
+        loadArchivedChats();
         /* Muat catatan chat terbaca dari perangkat SEBELUM data pertama dimuat,
            supaya pesan yang masuk saat aplikasi tertutup tetap terhitung belum dibaca */
         loadThreadSeen();
@@ -1350,6 +1432,7 @@
         S.user = null; S.booted = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.orderTab = "aktif"; S.orderPage = 1;
+        S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         $("appView").classList.add("hidden");
@@ -1392,18 +1475,52 @@
         }).catch(function (e) { toast("Gagal terhubung ke server: " + (e.message || e), "err"); });
       }
       function ingestOrders(list, first) {
+        /* Tahap 7: pesanan ber-flag arsip dipisah ke S.archivedOrders — tidak
+           tampil di Dashboard/Pesanan/Laporan/Pembeli aktif, tapi tetap ada
+           di tab Arsip dan bisa dibuka lagi. Sisanya alur lama persis. */
+        var archived = [], active = [];
+        (list || []).forEach(function (o) { (o.archived ? archived : active).push(o); });
+        S.archivedOrders = archived;
         var newOnes = [];
-        list.forEach(function (o) {
+        active.forEach(function (o) {
           if (!S.knownOrderIds[o.id]) {
             S.knownOrderIds[o.id] = 1;
             if (!first) newOnes.push(o);
             if (o.status === "Baru" || !first) S.unseen[o.id] = 1;
           }
         });
-        S.orders = list;
+        S.orders = active;
         if (!first && newOnes.length) {
           newOnes.forEach(function (o) { toast("🔔 Pesanan baru masuk: " + (o.no || "") + " dari " + (o.name || "pembeli")); });
         }
+      }
+      /* ---------- Arsip chat (Tahap 7) ----------
+         Chat yang diakhiri disimpan dulu salinan lengkapnya (utas + semua
+         pesan) sebelum utas aslinya diakhiri di server. Salinan disimpan di
+         perangkat pemilik (kunci ttg_pemilik_arsip_chat_v1) — sama seperti
+         catatan posisi tampilan & chat terbaca yang memang hidup di
+         perangkat ini — dan ditampilkan lagi di tab Arsip. */
+      var ARSIP_CHAT_KEY = "ttg_pemilik_arsip_chat_v1";
+      function loadArchivedChats() {
+        S.archivedChats = [];
+        try {
+          var raw = localStorage.getItem(ARSIP_CHAT_KEY);
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) S.archivedChats = parsed.filter(function (c) { return c && c.id; });
+        } catch (e) {}
+      }
+      function saveArchivedChats() {
+        try { localStorage.setItem(ARSIP_CHAT_KEY, JSON.stringify(S.archivedChats || [])); } catch (e) {}
+        updateBadges();
+      }
+      function archivedOrderById(id) {
+        for (var i = 0; i < (S.archivedOrders || []).length; i++) if (String(S.archivedOrders[i].id) === String(id)) return S.archivedOrders[i];
+        return null;
+      }
+      function archivedChatById(id) {
+        for (var i = 0; i < (S.archivedChats || []).length; i++) if (String(S.archivedChats[i].id) === String(id)) return S.archivedChats[i];
+        return null;
       }
       /* ---------- Live Chat per-pembeli (RPC store_chat_*) ---------- */
       function sortThreads(list) {
@@ -1514,8 +1631,10 @@
         if (name === "chat") {
           renderChat();
           loadThreads(false);
-          if (S.openThreadId) { var box = $("chatMsgs"); box.scrollTop = box.scrollHeight; }
+          if (S.openThreadId) { var box = $("chatMsgs"); if (box) box.scrollTop = box.scrollHeight; }
         }
+        if (name === "pembeli") renderBuyers();
+        if (name === "arsip") renderArsip();
         if (name === "laporan") renderReport();
         if (name === "settings" && typeof updateInstallVisibility === "function") updateInstallVisibility();
         window.scrollTo({ top: 0 });
@@ -1524,11 +1643,17 @@
         var n = Object.keys(S.unseen).filter(function (id) { var o = orderById(id); return o && o.status !== "Dibatalkan"; }).length;
         $("bdgOrders").textContent = n;
         $("bdgOrders").classList.toggle("hidden", n === 0);
+        var archN = (S.archivedOrders ? S.archivedOrders.length : 0) + (S.archivedChats ? S.archivedChats.length : 0);
+        var bdgA = $("bdgArsip");
+        if (bdgA) { bdgA.textContent = archN; bdgA.classList.toggle("hidden", archN === 0); }
         $("bdgChat").textContent = S.unseenChat;
         $("bdgChat").classList.toggle("hidden", S.unseenChat === 0);
       }
       function renderAll() {
-        renderDashboard(); renderOrders(); renderReport(); renderProducts(); renderChat(); updateBadges();
+        renderDashboard(); renderOrders(); renderReport(); renderProducts(); renderChat();
+        if (typeof renderBuyers === "function") renderBuyers();
+        if (typeof renderArsip === "function") renderArsip();
+        updateBadges();
       }
 
       /* ================= STATUS & PEMBAYARAN ================= */
@@ -1859,7 +1984,7 @@
         h += '<div class="detail-block"><h4>Status Pesanan</h4><div class="status-row"><div class="field"><label for="st-' + o.id + '">Ubah status (terkunci bertahap)</label>' +
           '<select class="input" id="st-' + o.id + '" data-status-sel ' + (finalLocked ? "disabled" : "") + ">" + opts + "</select></div>" +
           (finalLocked ? "" : '<button class="btn ghost-danger" type="button" data-act="cancel">Batalkan Pesanan</button>') +
-          '<button class="btn danger" type="button" data-act="delete">Hapus Pesanan</button>' + "</div>" +
+          '<button class="btn danger" type="button" data-act="delete">Hapus Pesanan (ke Arsip)</button>' + "</div>" +
           (finalLocked ? '<p style="font-size:12.5px;color:var(--ink-3);margin-top:7px">Status “' + esc(o.status) + '” bersifat final dan terkunci.</p>' : "") +
           (o.status === "Dibatalkan" && o.cancelReason ? "<p>Alasan batal: <b>" + esc(o.cancelReason) + "</b></p>" : "") +
           (isOverdue(o) ? '<p style="color:var(--red);font-weight:600;margin-top:7px">⏰ Pesanan ini sudah lewat batas bayar 1×24 jam dan belum lunas — boleh dibatalkan.</p>' : "") +
@@ -2021,7 +2146,328 @@
       }
 
       /* ================= AKSI PESANAN ================= */
-      function rerenderOrderViews() { renderDashboard(); renderOrders(); updateBadges(); }
+      function rerenderOrderViews() { renderDashboard(); renderOrders(); if (typeof renderBuyers === "function") renderBuyers(); if (typeof renderArsip === "function") renderArsip(); updateBadges(); }
+
+      /* ================= TAHAP 7: DAFTAR PEMBELI =================
+         Daftar terbentuk otomatis dari pesanan yang masuk (S.orders, tidak
+         termasuk pesanan yang sudah diarsipkan). Pembeli dikelompokkan dari
+         nomor WhatsApp-nya — nomor yang sama = orang yang sama walau nama
+         tulisannya beda; bila pesanan tidak punya nomor, dikelompokkan dari
+         namanya. Total belanja = total semua pesanan pembeli itu yang tidak
+         Dibatalkan. Pembeli tidak perlu daftar apa-apa. */
+      function buyerKeyOf(o) {
+        var ph = "";
+        try { ph = orderPhone(o) || ""; } catch (e) { ph = ""; }
+        if (!ph) ph = o.phone || (o.addrParts && o.addrParts.hp) || "";
+        var digits = String(ph || "").replace(/[^0-9]/g, "");
+        if (digits.indexOf("62") === 0) digits = "0" + digits.slice(2);
+        if (digits.length >= 9) return "wa:" + digits;
+        var nm = String(o.name || "").trim().toLowerCase();
+        return "nama:" + (nm || "pembeli");
+      }
+      function buyerPhoneOf(o) {
+        var ph = "";
+        try { ph = orderPhone(o) || ""; } catch (e) { ph = ""; }
+        if (ph) return ph;
+        return o.phone || (o.addrParts && o.addrParts.hp) || "";
+      }
+      function buildBuyers() {
+        var map = {}, list = [];
+        (S.orders || []).forEach(function (o) {
+          var key = buyerKeyOf(o);
+          var b = map[key];
+          if (!b) { b = { key: key, name: o.name || "Pembeli", phone: buyerPhoneOf(o), orders: [], totalBelanja: 0, lastAt: 0 }; map[key] = b; list.push(b); }
+          b.orders.push(o);
+          if (o.status !== "Dibatalkan") b.totalBelanja += Number(o.total) || 0;
+          if ((o.created || 0) >= b.lastAt) { b.lastAt = o.created || 0; b.name = o.name || b.name; var p = buyerPhoneOf(o); if (p) b.phone = p; }
+        });
+        list.forEach(function (b) { b.orders.sort(function (a, c) { return (c.created || 0) - (a.created || 0); }); });
+        list.sort(function (a, b) { return (b.lastAt || 0) - (a.lastAt || 0); });
+        return list;
+      }
+      function buyerByKey(key) {
+        var all = buildBuyers();
+        for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i];
+        return null;
+      }
+      function waDigitsOf(phone) { return String(phone || "").replace(/[^0-9]/g, "").replace(/^0/, "62"); }
+      function renderBuyers() {
+        var listEl = $("buyersList"), detailEl = $("buyerDetail"), noteEl = $("buyerCountNote");
+        if (!listEl) return;
+        if (S.openBuyerKey) { renderBuyerDetail(); return; }
+        if (detailEl) { detailEl.classList.add("hidden"); detailEl.innerHTML = ""; }
+        listEl.classList.remove("hidden");
+        if (noteEl) noteEl.classList.remove("hidden");
+        var searchEl = $("buyerSearch");
+        var wrap = searchEl ? searchEl.closest(".filter-row") : null;
+        if (wrap) wrap.classList.remove("hidden");
+        if (!S.booted) { listEl.innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pembeli…</div>'; if (noteEl) noteEl.textContent = "Memuat pembeli…"; return; }
+        var all = buildBuyers();
+        var q = (searchEl && searchEl.value ? searchEl.value : "").toLowerCase().trim();
+        var shown = q ? all.filter(function (b) { return ((b.name || "") + " " + (b.phone || "")).toLowerCase().indexOf(q) >= 0; }) : all;
+        if (noteEl) noteEl.textContent = all.length ? (all.length + " pembeli pernah memesan" + (q ? " · " + shown.length + " cocok dengan pencarian" : "") + " · diurutkan dari yang terakhir memesan.") : "";
+        if (!all.length) { listEl.innerHTML = '<div class="empty-box"><b>Belum ada pembeli</b> Begitu ada pesanan masuk, pembelinya otomatis tercatat di sini — nama, nomor WhatsApp, jumlah pesanan, total belanja, dan terakhir memesan.</div>'; return; }
+        if (!shown.length) { listEl.innerHTML = '<div class="empty-box"><b>Tidak ada pembeli yang cocok</b>Coba nama atau nomor WhatsApp lain.</div>'; return; }
+        listEl.innerHTML = shown.map(function (b) {
+          var wa = waDigitsOf(b.phone);
+          return '<div class="buyer-card"><div class="buyer-top"><div style="flex:1;min-width:180px"><div class="buyer-name">' + esc(b.name) + '</div>' +
+            '<div class="buyer-phone">' + (b.phone ? "WhatsApp: " + esc(b.phone) : "Nomor WhatsApp tidak tercatat") + "</div></div>" +
+            (wa ? '<a class="btn small green" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '">Chat WA</a>' : "") + "</div>" +
+            '<div class="buyer-stats">' +
+            '<div class="buyer-stat"><div class="bs-label">Jumlah Pesanan</div><div class="bs-value">' + b.orders.length + "× memesan</div></div>" +
+            '<div class="buyer-stat"><div class="bs-label">Total Belanja</div><div class="bs-value">' + esc(rp(b.totalBelanja)) + "</div></div>" +
+            '<div class="buyer-stat"><div class="bs-label">Terakhir Memesan</div><div class="bs-value" style="font-size:13px">' + esc(fmtDateTime(b.lastAt)) + "</div></div>" +
+            "</div>" +
+            '<div class="oc-actions"><button class="btn small primary" type="button" data-buyer="' + esc(b.key) + '">Lihat Semua Pesanannya</button></div></div>';
+        }).join("");
+        listEl.querySelectorAll("[data-buyer]").forEach(function (btn) {
+          btn.addEventListener("click", function () { openBuyerDetail(btn.getAttribute("data-buyer")); });
+        });
+      }
+      function openBuyerDetail(key) {
+        S.openBuyerKey = key;
+        saveViewState();
+        renderBuyerDetail();
+        window.scrollTo({ top: 0 });
+      }
+      function closeBuyerDetail() {
+        S.openBuyerKey = null;
+        saveViewState();
+        renderBuyers();
+        window.scrollTo({ top: 0 });
+      }
+      function renderBuyerDetail() {
+        var listEl = $("buyersList"), detailEl = $("buyerDetail"), noteEl = $("buyerCountNote");
+        if (!detailEl) return;
+        var b = buyerByKey(S.openBuyerKey);
+        if (!b) { S.openBuyerKey = null; saveViewState(); renderBuyers(); return; }
+        if (listEl) listEl.classList.add("hidden");
+        if (noteEl) noteEl.classList.add("hidden");
+        var searchEl = $("buyerSearch");
+        var wrap = searchEl ? searchEl.closest(".filter-row") : null;
+        if (wrap) wrap.classList.add("hidden");
+        detailEl.classList.remove("hidden");
+        var wa = waDigitsOf(b.phone);
+        var rows = b.orders.map(function (o) {
+          var itemsTxt = (o.items || []).map(function (it) { return esc(it.name || "Item") + " ×" + (Number(it.qty) || 1); }).join(", ");
+          return '<div class="buyer-order-row"><div class="bo-main"><div class="bo-no">' + esc(o.no || "-") + " " + kindChip(o) + '</div>' +
+            '<div class="bo-meta">' + esc(fmtDateTime(o.created)) + " · " + esc(o.status || "") + " · " + esc(o.payStatus || "") + (itemsTxt ? "<br/>" + itemsTxt : "") + "</div></div>" +
+            '<div class="bo-total">' + esc(rp(o.total)) + '</div>' +
+            '<button class="btn small" type="button" data-open-order="' + esc(o.id) + '">Buka</button></div>';
+        }).join("");
+        detailEl.innerHTML = '<div style="margin-bottom:12px"><button class="btn small" type="button" id="buyerBackBtn">‹ Kembali ke Daftar Pembeli</button></div>' +
+          '<div class="buyer-card"><div class="buyer-top"><div style="flex:1;min-width:180px"><div class="buyer-name">' + esc(b.name) + '</div>' +
+          '<div class="buyer-phone">' + (b.phone ? "WhatsApp: " + esc(b.phone) : "Nomor WhatsApp tidak tercatat") + "</div></div>" +
+          (wa ? '<a class="btn small green" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '">Chat WA Pembeli</a>' : "") + "</div>" +
+          '<div class="buyer-stats">' +
+          '<div class="buyer-stat"><div class="bs-label">Jumlah Pesanan</div><div class="bs-value">' + b.orders.length + "× memesan</div></div>" +
+          '<div class="buyer-stat"><div class="bs-label">Total Belanja</div><div class="bs-value">' + esc(rp(b.totalBelanja)) + "</div></div>" +
+          '<div class="buyer-stat"><div class="bs-label">Terakhir Memesan</div><div class="bs-value" style="font-size:13px">' + esc(fmtDateTime(b.lastAt)) + "</div></div></div>" +
+          '<div class="buyer-orders"><h4 style="margin:0 0 4px;color:var(--navy);font-size:14.5px">Semua Pesanan ' + esc(b.name) + " (" + b.orders.length + ")</h4>" + rows + "</div></div>";
+        $("buyerBackBtn").addEventListener("click", closeBuyerDetail);
+        detailEl.querySelectorAll("[data-open-order]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var o = orderById(btn.getAttribute("data-open-order"));
+            if (!o) return;
+            S.openBuyerKey = null;
+            S.openOrders[o.id] = true;
+            if (S.unseen[o.id]) delete S.unseen[o.id];
+            ensureOrderVisible(o);
+            saveViewState();
+            switchView("orders");
+            renderOrders(); renderDashboard(); updateBadges();
+            setTimeout(function () { var el = document.querySelector('#ordersList .order-card[data-oid="' + o.id + '"]'); if (el) el.scrollIntoView({ block: "start" }); }, 40);
+          });
+        });
+      }
+
+      /* ================= TAHAP 7: ARSIP ================= */
+      function archivedOrderDetailHtml(o) {
+        var ap = o.addrParts || {};
+        var phoneDisplay = "";
+        try { phoneDisplay = orderPhone(o) || ""; } catch (e) { phoneDisplay = ""; }
+        if (!phoneDisplay) phoneDisplay = o.phone || ap.hp || "";
+        var invForms = (typeof orderInvForms === "function") ? orderInvForms(o) : [];
+        var noteText = (typeof cleanBuyerNote === "function") ? cleanBuyerNote(o.note, invForms) : (o.note || "");
+        var items = (o.items || []).map(function (it) {
+          var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
+          var img = (typeof orderItemImg === "function") ? orderItemImg(it) : "";
+          var thumb = img ? '<img class="it-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(it.name || "Item") + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />' : '<span class="it-thumb" aria-hidden="true"></span>';
+          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</span><span class='it-price'>" + line + "</span></li>";
+        }).join("");
+        var subtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
+        var h = '<div class="oc-detail">';
+        h += '<div class="detail-block"><h4>Alamat &amp; Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" +
+          (o.addr ? "<p>" + esc(o.addr) + "</p>" : "") +
+          (phoneDisplay ? "<p><b>Nomor HP / WhatsApp:</b> " + esc(phoneDisplay) + "</p>" : "") +
+          (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
+        if (invForms.length && typeof invFormsHtml === "function") h += invFormsHtml(invForms);
+        h += '<div class="detail-block"><h4>Isi Pesanan</h4><ul class="oc-items">' + items + "</ul>" +
+          '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(subtotal) + "</span></div>" +
+          (o.kind === "thrifting" ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
+          '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div></div>";
+        h += '<div class="detail-block"><h4>Pembayaran &amp; Status Terakhir</h4><p>Metode: <b>' + esc(o.payment || "–") + "</b> · Status bayar: <b>" + esc(o.payStatus || "–") + "</b> · Status pesanan: <b>" + esc(o.status || "–") + "</b></p>" +
+          (o.resi ? "<p>Nomor resi: <b>" + esc(o.resi) + "</b></p>" : "") +
+          (o.cancelReason ? "<p>Alasan batal: <b>" + esc(o.cancelReason) + "</b></p>" : "") +
+          (o.proof ? '<p style="margin-top:8px">Bukti pembayaran (ketuk untuk memperbesar):</p><img class="proof-img" src="' + esc(o.proof) + '" alt="Bukti pembayaran pesanan ' + esc(o.no || "") + '" data-proof="1" />' : "") + "</div>";
+        if (o.delivery && o.delivery.fileName) h += '<div class="detail-block"><h4>File Hasil</h4><p>File hasil: <b>' + esc(o.delivery.fileName) + "</b> · Sandi unduh: <b>" + esc(o.delivery.password || "-") + "</b></p></div>";
+        h += "</div>";
+        return h;
+      }
+      function archivedOrderCardHtml(o) {
+        var items = (o.items || []).map(function (it) { return esc(it.name || "Item") + " ×" + (Number(it.qty) || 1); }).join(", ");
+        var archAt = o.archivedAt ? Date.parse(o.archivedAt) : NaN;
+        return '<article class="order-card" data-aoid="' + esc(o.id) + '">' +
+          '<div class="oc-top"><span class="oc-no">' + esc(o.no || "-") + '</span><span class="chip archived">Diarsipkan</span>' + kindChip(o) +
+          '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
+          '<div class="oc-buyer">' + esc(o.name || "Pembeli") + "</div>" +
+          (items ? '<div style="font-size:13.5px;color:var(--ink-2);margin-top:5px">' + items + "</div>" : "") +
+          '<div class="oc-totals"><div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>" +
+          '<div class="oc-chips">' + payChip(o.payStatus) + statusChip(o) + "</div>" +
+          '<div class="archived-banner">Diarsipkan pada: <b>' + (isNaN(archAt) ? "–" : esc(fmtDateTime(archAt))) + "</b> — pesanan ini sudah tidak tampil di Kelola Pesanan, tapi detailnya tetap tersimpan di sini.</div>" +
+          '<div class="oc-actions"><button class="btn small" type="button" data-aact="toggle">' + (S.openArsipOrders[o.id] ? "Tutup Detail" : "Lihat Detail") + '</button>' +
+          '<button class="btn small primary" type="button" data-aact="restore">Pulihkan ke Pesanan</button>' +
+          '<button class="btn small ghost-danger" type="button" data-aact="permdelete">Hapus Permanen</button></div>' +
+          (S.openArsipOrders[o.id] ? archivedOrderDetailHtml(o) : "") +
+          "</article>";
+      }
+      function renderArsip() {
+        var listEl = $("arsipList"), detailEl = $("arsipDetail");
+        if (!listEl) return;
+        var cp = $("atabCountPesanan"), cc = $("atabCountChat");
+        if (cp) cp.textContent = (S.archivedOrders || []).length;
+        if (cc) cc.textContent = (S.archivedChats || []).length;
+        document.querySelectorAll("#arsipTabSeg button").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-atab") === S.arsipTab); });
+        if (S.openArsipChatId) { renderArsipChatDetail(); return; }
+        if (detailEl) { detailEl.classList.add("hidden"); detailEl.innerHTML = ""; }
+        listEl.classList.remove("hidden");
+        var seg = $("arsipTabSeg"); if (seg) seg.classList.remove("hidden");
+        if (!S.booted && S.arsipTab === "pesanan") { listEl.innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat arsip…</div>'; return; }
+        if (S.arsipTab === "chat") {
+          var chats = (S.archivedChats || []).slice().sort(function (a, b) { return String(b.archived_at || "").localeCompare(String(a.archived_at || "")); });
+          if (!chats.length) { listEl.innerHTML = '<div class="empty-box"><b>Belum ada chat diarsipkan</b>Chat yang kamu akhiri dari Live Chat akan masuk ke sini beserta semua pesannya — tidak terhapus permanen.</div>'; return; }
+          listEl.innerHTML = chats.map(function (c) {
+            var msgs = c.messages || [];
+            var last = msgs.length ? (msgs[msgs.length - 1].text || (msgs[msgs.length - 1].fileName ? "📎 " + msgs[msgs.length - 1].fileName : "")) : (c.last_message || "");
+            var archTs = c.archived_at ? Date.parse(c.archived_at) : NaN;
+            return '<button class="thread-row" type="button" data-archat="' + esc(c.id) + '">' +
+              '<span class="t-top"><span class="t-name">' + esc(c.buyer_name || "Pembeli") + '</span><span class="chip archived">Chat Diarsipkan</span></span>' +
+              '<span class="t-topic" style="display:block">Perihal: ' + esc(c.topic || "—") + "</span>" +
+              (last ? '<span class="t-last" style="display:block">' + esc(last) + "</span>" : "") +
+              '<span class="t-meta"><span>💬 ' + msgs.length + ' pesan</span>' + (!isNaN(archTs) ? "<span>🗄️ Diarsipkan " + esc(fmtDateTime(archTs)) + "</span>" : "") + "</span></button>";
+          }).join("");
+          listEl.querySelectorAll("[data-archat]").forEach(function (b) { b.addEventListener("click", function () { openArsipChat(b.getAttribute("data-archat")); }); });
+          return;
+        }
+        var orders = (S.archivedOrders || []).slice().sort(function (a, b) {
+          var ta = a.archivedAt ? Date.parse(a.archivedAt) : 0, tb = b.archivedAt ? Date.parse(b.archivedAt) : 0;
+          if (tb !== ta) return tb - ta;
+          return (b.created || 0) - (a.created || 0);
+        });
+        if (!orders.length) { listEl.innerHTML = '<div class="empty-box"><b>Belum ada pesanan diarsipkan</b>Pesanan yang kamu hapus dari Kelola Pesanan akan pindah ke sini — tidak hilang permanen dan detailnya masih bisa dibuka lagi.</div>'; return; }
+        listEl.innerHTML = orders.map(archivedOrderCardHtml).join("");
+        wireArchivedOrderCards(listEl);
+      }
+      function wireArchivedOrderCards(root) {
+        if (!root) return;
+        root.querySelectorAll(".order-card[data-aoid]").forEach(function (card) {
+          var o = archivedOrderById(card.getAttribute("data-aoid"));
+          if (!o) return;
+          card.querySelectorAll("[data-aact]").forEach(function (btn) {
+            btn.addEventListener("click", function () { archivedOrderAction(o, btn.getAttribute("data-aact")); });
+          });
+          var proof = card.querySelector("[data-proof]");
+          if (proof) proof.addEventListener("click", function () { openViewer(proof.getAttribute("src")); });
+          card.querySelectorAll("[data-inv-photo]").forEach(function (im) { im.addEventListener("click", function () { openViewer(im.getAttribute("src")); }); });
+        });
+      }
+      function archivedOrderAction(o, act) {
+        if (act === "toggle") { S.openArsipOrders[o.id] = !S.openArsipOrders[o.id]; renderArsip(); return; }
+        if (act === "restore") {
+          confirmModal("Pulihkan pesanan?", "Pesanan <b>" + esc(o.no || "-") + "</b> akan dikembalikan dari Arsip ke Kelola Pesanan dengan status terakhirnya (<b>" + esc(o.status || "Baru") + "</b>)." + (o.kind === "thrifting" && o.stockRestored ? " Stok thrifting yang dulu dikembalikan akan dikurangi lagi mengikuti isi pesanan ini." : ""), "Ya, Pulihkan", "primary", function (btn) {
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Memulihkan…';
+            o.archived = false; o.archivedAt = "";
+            var jobs = [saveOrder(o)];
+            if (o.kind === "thrifting" && o.stockRestored) {
+              o.stockRestored = false;
+              jobs[0] = saveOrder(o);
+              var touched = {};
+              (o.items || []).forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p) { p.stock = Math.max(0, (Number(p.stock) || 0) - (Number(it.qty) || 1)); touched[p.id] = p; } });
+              Object.keys(touched).forEach(function (k) { jobs.push(saveProductRow(touched[k])); });
+            }
+            Promise.all(jobs).then(function () {
+              S.archivedOrders = S.archivedOrders.filter(function (x) { return String(x.id) !== String(o.id); });
+              S.orders.unshift(o); S.knownOrderIds[o.id] = 1;
+              delete S.openArsipOrders[o.id];
+              closeModal(); toast("Pesanan " + (o.no || "") + " dipulihkan ke Kelola Pesanan.", "ok");
+              rerenderOrderViews();
+            }).catch(function () { closeModal(); rerenderOrderViews(); });
+          });
+          return;
+        }
+        if (act === "permdelete") {
+          confirmModal("Hapus permanen dari Arsip?", "Pesanan <b>" + esc(o.no || "-") + "</b> akan <b>dihapus permanen</b> dari database dan hilang dari Arsip maupun Riwayat pembeli. Tindakan ini <b>tidak bisa dibatalkan</b>.", "Ya, Hapus Permanen", "danger", function (btn) {
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menghapus…';
+            var dbId = o._dbid || o.id;
+            sb.from("store_orders").delete().eq("id", dbId).then(function (res) {
+              if (res && res.error) throw res.error;
+              S.archivedOrders = S.archivedOrders.filter(function (x) { return String(x.id) !== String(o.id); });
+              delete S.openArsipOrders[o.id]; delete S.knownOrderIds[o.id];
+              closeModal(); toast("Pesanan " + (o.no || "") + " dihapus permanen dari Arsip.", "ok");
+              rerenderOrderViews();
+            }).catch(function (e) { closeModal(); if (e && e.message) toast("Gagal menghapus permanen: " + e.message, "err"); renderArsip(); });
+          });
+          return;
+        }
+      }
+      function openArsipChat(id) {
+        S.openArsipChatId = id; S.openArsipId = null;
+        saveViewState();
+        renderArsipChatDetail();
+        window.scrollTo({ top: 0 });
+      }
+      function closeArsipChat() {
+        S.openArsipChatId = null;
+        saveViewState();
+        renderArsip();
+        window.scrollTo({ top: 0 });
+      }
+      function renderArsipChatDetail() {
+        var listEl = $("arsipList"), detailEl = $("arsipDetail");
+        if (!detailEl) return;
+        var c = archivedChatById(S.openArsipChatId);
+        if (!c) { S.openArsipChatId = null; saveViewState(); renderArsip(); return; }
+        if (listEl) listEl.classList.add("hidden");
+        var seg = $("arsipTabSeg"); if (seg) seg.classList.add("hidden");
+        detailEl.classList.remove("hidden");
+        var archTs = c.archived_at ? Date.parse(c.archived_at) : NaN;
+        var msgs = c.messages || [];
+        var msgsHtml = msgs.length ? msgs.map(function (m) {
+          var isOwner = m.from === "owner";
+          var attach = "";
+          if (m.fileName && m.fileData) {
+            attach = m.fileIsImg ? '<img src="' + esc(m.fileData) + '" alt="Lampiran ' + esc(m.fileName) + '" />' : '<a class="file-chip" href="' + esc(m.fileData) + '" download="' + esc(m.fileName) + '">📎 ' + esc(m.fileName) + "</a>";
+          } else if (m.fileName) attach = '<span class="file-chip">📎 ' + esc(m.fileName) + "</span>";
+          return '<div class="msg ' + (isOwner ? "seller" : "buyer") + '"><div class="m-name">' + esc(isOwner ? (S.settings ? S.settings.storeName : "Penjual") : (m.name || c.buyer_name || "Pembeli")) + "</div>" + (m.text ? "<div>" + esc(m.text) + "</div>" : "") + attach + '<div class="m-time">' + esc(fmtDateTime(m.ts)) + "</div></div>";
+        }).join("") : '<p style="color:var(--ink-2);text-align:center;margin:auto">Tidak ada pesan tersimpan di chat ini.</p>';
+        detailEl.innerHTML = '<div style="margin-bottom:12px"><button class="btn small" type="button" id="arsipChatBackBtn">‹ Kembali ke Arsip</button></div>' +
+          '<div class="thread-head"><div class="th-main"><div class="th-name">' + esc(c.buyer_name || "Pembeli") + '</div><div class="th-topic">Perihal: ' + esc(c.topic || "—") + "</div>" +
+          '<div style="margin-top:6px"><span class="chip archived">Chat Diarsipkan</span>' + (!isNaN(archTs) ? ' <span style="font-size:12.5px;color:var(--ink-3)">Diarsipkan ' + esc(fmtDateTime(archTs)) + "</span>" : "") + "</div></div>" +
+          '<button class="btn ghost-danger" type="button" id="arsipChatDeleteBtn">Hapus Permanen</button></div>' +
+          '<div class="arch-chat-msgs">' + msgsHtml + "</div>" +
+          '<p style="font-size:12.5px;color:var(--ink-3);margin-top:10px">Ini salinan chat yang diarsipkan — hanya untuk dilihat lagi, tidak bisa dibalas dari sini. Untuk membalas pembeli, pembeli perlu memulai chat baru dari toko.</p>';
+        $("arsipChatBackBtn").addEventListener("click", closeArsipChat);
+        $("arsipChatDeleteBtn").addEventListener("click", function () {
+          confirmModal("Hapus chat ini permanen?", "Salinan chat dengan <b>" + esc(c.buyer_name || "Pembeli") + "</b> beserta semua pesannya akan <b>dihapus permanen dari Arsip</b> dan tidak bisa dikembalikan.", "Ya, Hapus Permanen", "danger", function (btn) {
+            btn.disabled = true;
+            S.archivedChats = S.archivedChats.filter(function (x) { return String(x.id) !== String(c.id); });
+            saveArchivedChats();
+            S.openArsipChatId = null; saveViewState();
+            closeModal(); toast("Chat arsip dihapus permanen.", "ok");
+            renderArsip();
+          });
+        });
+      }
 
       /* ================= LAPORAN & PEMBUKUAN =================
          Aturan pembukuan (disepakati pemilik):
@@ -2511,19 +2957,25 @@
         });
       }
       function openDeleteOrderDialog(o) {
+        /* Tahap 7: “Hapus Pesanan” sekarang memindahkan pesanan ke Arsip —
+           tidak dihapus permanen dari database. Pesanan hilang dari Kelola
+           Pesanan & Dashboard, tapi detailnya tetap tersimpan di tab Arsip,
+           bisa dibuka lagi, dipulihkan, atau baru dihapus permanen dari sana. */
         var isThrift = o.kind === "thrifting";
         var stockNote = "";
         if (isThrift && !o.stockRestored) stockNote = " Stok barang thrifting di pesanan ini akan dikembalikan seperti saat pembatalan.";
         else if (isThrift && o.stockRestored) stockNote = " Stok thrifting pesanan ini sudah dikembalikan sebelumnya, jadi tidak dikembalikan lagi.";
         confirmModal(
-          "Hapus Pesanan " + (o.no || ""),
-          "Yakin ingin menghapus pesanan ini secara permanen?<br><br>Pesanan <b>" + esc(o.no || "-") + "</b> akan dihapus permanen dari database dan hilang dari daftar pesanan pemilik maupun Riwayat pembeli. Tindakan ini <b>tidak bisa dibatalkan</b>." + esc(stockNote),
-          "Ya, Hapus Permanen",
+          "Arsipkan Pesanan " + (o.no || ""),
+          "Pesanan <b>" + esc(o.no || "-") + "</b> akan dipindahkan ke <b>Arsip</b>.<br><br>Pesanan tidak hilang permanen — pesanan hilang dari daftar Kelola Pesanan, tapi detailnya tetap tersimpan di tab <b>Arsip</b> dan bisa dibuka lagi, dipulihkan ke Kelola Pesanan, atau dihapus permanen dari Arsip bila sudah yakin." + esc(stockNote),
+          "Ya, Pindahkan ke Arsip",
           "danger",
           function (btn) {
-            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menghapus…';
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Mengarsipkan…';
             var jobs = [];
-            if (isThrift && !o.stockRestored) {
+            var willRestoreStock = isThrift && !o.stockRestored;
+            if (willRestoreStock) {
+              o.stockRestored = true;
               (o.items || []).forEach(function (it) {
                 var p = it.pid ? prodById(it.pid) : null;
                 if (!p && it.name) {
@@ -2532,22 +2984,23 @@
                 if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
               });
             }
+            o.archived = true;
+            o.archivedAt = new Date().toISOString();
+            jobs.push(saveOrder(o));
             Promise.all(jobs).then(function () {
-              var dbId = o._dbid || o.id;
-              return sb.from("store_orders").delete().eq("id", dbId);
-            }).then(function (res) {
-              if (res && res.error) throw res.error;
-              S.orders = S.orders.filter(function (x) { return x.id !== o.id; });
+              S.orders = S.orders.filter(function (x) { return String(x.id) !== String(o.id); });
+              if (!archivedOrderById(o.id)) S.archivedOrders.unshift(o);
               delete S.openOrders[o.id];
               saveViewState();
               delete S.unseen[o.id];
-              delete S.knownOrderIds[o.id];
               closeModal();
-              toast("Pesanan " + (o.no || "") + " dihapus permanen." + (isThrift && !o.stockRestored ? " Stok thrifting sudah dikembalikan." : ""), "ok");
+              toast("Pesanan " + (o.no || "") + " dipindahkan ke Arsip." + (willRestoreStock ? " Stok thrifting sudah dikembalikan." : ""), "ok");
               rerenderOrderViews();
             }).catch(function (e) {
+              o.archived = false; o.archivedAt = "";
+              if (willRestoreStock) o.stockRestored = false;
               closeModal();
-              if (e && e.message) toast("Gagal menghapus pesanan: " + e.message, "err");
+              if (e && e.message) toast("Gagal mengarsipkan pesanan: " + e.message, "err");
               rerenderOrderViews();
             });
           }
@@ -3371,19 +3824,52 @@
         var t = S.openThread || threadById(S.openThreadId);
         if (!t) return;
         confirmModal("Akhiri Obrolan?",
-          "Obrolan dengan <b>" + esc(t.buyer_name || "Pembeli") + "</b> (perihal: " + esc(t.topic || "—") + ") akan <b>dihapus total</b> — utas dan semua pesannya hilang dan <b>tidak disimpan</b> di riwayat atau arsip mana pun. Pembeli pertama di antrian otomatis naik jadi aktif.",
-          "Ya, Akhiri & Hapus", "danger",
+          "Obrolan dengan <b>" + esc(t.buyer_name || "Pembeli") + "</b> (perihal: " + esc(t.topic || "—") + ") akan diakhiri dan <b>dipindahkan ke Arsip</b> — semua pesannya tetap tersimpan di tab Arsip dan bisa dibuka lagi, tidak terhapus permanen. Pembeli pertama di antrian otomatis naik jadi aktif.",
+          "Ya, Akhiri & Arsipkan", "danger",
           function (btn) {
-            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Mengakhiri…';
-            sb.rpc("store_chat_end_thread", { p_thread_id: t.id }).then(function (res) {
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Mengarsipkan…';
+            /* Tahap 7: ambil dulu salinan lengkap utas + semua pesannya,
+               simpan ke Arsip, BARU akhiri utas aslinya di server. Bila
+               pengambilan salinan gagal, salinan darurat dari pesan yang
+               sedang tampil (S.openMsgs) tetap disimpan. */
+            var fetchCopy = (S.openMsgs && S.openMsgs.length)
+              ? Promise.resolve(S.openMsgs.slice())
+              : sb.rpc("store_chat_owner_get_thread", { p_thread_id: t.id }).then(function (r) {
+                  if (r.error) return S.openMsgs ? S.openMsgs.slice() : [];
+                  var d = r.data; if (Array.isArray(d)) d = d[0];
+                  if (d && d.thread) t = Object.assign({}, t, d.thread);
+                  return ((d && d.messages) || []).map(rowToThreadMsg);
+                }).catch(function () { return S.openMsgs ? S.openMsgs.slice() : []; });
+            /* Bila pesan yang tampil belum lengkap, tetap coba ambil versi server bila S.openMsgs kosong saja — di atas sudah menangani itu. Bila S.openMsgs ada isinya tapi utas punya lebih banyak pesan, ambil juga dari server untuk arsip yang lengkap: */
+            if (S.openMsgs && S.openMsgs.length && Number(t.msg_count) > S.openMsgs.length) {
+              fetchCopy = sb.rpc("store_chat_owner_get_thread", { p_thread_id: t.id }).then(function (r) {
+                if (r.error) return S.openMsgs.slice();
+                var d = r.data; if (Array.isArray(d)) d = d[0];
+                if (d && d.thread) t = Object.assign({}, t, d.thread);
+                var msgs = ((d && d.messages) || []).map(rowToThreadMsg);
+                return msgs.length ? msgs : S.openMsgs.slice();
+              }).catch(function () { return S.openMsgs.slice(); });
+            }
+            fetchCopy.then(function (msgs) {
+              var entry = {
+                id: String(t.id), buyer_name: t.buyer_name || "Pembeli", topic: t.topic || "", status: t.status || "",
+                archived_at: new Date().toISOString(), last_message: t.last_message || "",
+                messages: (msgs || []).map(function (m) { return { from: m.from, name: m.name || "", text: m.text || "", ts: m.ts || Date.now(), fileName: m.fileName || "", fileData: m.fileData || "", fileIsImg: !!m.fileIsImg }; })
+              };
+              S.archivedChats = (S.archivedChats || []).filter(function (x) { return String(x.id) !== String(entry.id); });
+              S.archivedChats.unshift(entry);
+              saveArchivedChats();
+              return sb.rpc("store_chat_end_thread", { p_thread_id: t.id });
+            }).then(function (res) {
               closeModal();
-              if (res.error) { toast("Gagal mengakhiri obrolan: " + res.error.message, "err"); return; }
+              if (res && res.error) { toast("Chat sudah disimpan ke Arsip, tapi gagal mengakhiri obrolan di server: " + res.error.message, "err"); renderArsip(); return; }
               delete S.threadSeen[t.id];
               saveThreadSeen();
               S.threads = S.threads.filter(function (x) { return String(x.id) !== String(t.id); });
               closeThread();
-              toast("Obrolan dengan " + (t.buyer_name || "pembeli") + " sudah diakhiri dan dihapus.", "ok");
+              toast("Obrolan dengan " + (t.buyer_name || "pembeli") + " sudah diakhiri dan dipindahkan ke Arsip.", "ok");
               loadThreads(false);
+              renderArsip();
             }).catch(function (err) { closeModal(); toast("Gagal mengakhiri obrolan: " + (err.message || err), "err"); });
           });
       }
@@ -3544,6 +4030,16 @@
         $("orderStageFilter").addEventListener("change", function () { S.orderPage = 1; saveViewState(); renderOrders(); });
         $("orderSearch").addEventListener("input", function () { S.orderPage = 1; renderOrders(); });
         $("addManualOrderBtn").addEventListener("click", function () { openOrderForm(null); });
+        var buyerSearchEl = $("buyerSearch");
+        if (buyerSearchEl) buyerSearchEl.addEventListener("input", function () { if (!S.openBuyerKey) renderBuyers(); });
+        document.querySelectorAll("#arsipTabSeg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            S.arsipTab = b.getAttribute("data-atab");
+            S.openArsipChatId = null;
+            saveViewState();
+            renderArsip();
+          });
+        });
 
         /* Laporan */
         $("repMonthSel").addEventListener("change", function () { S.reportMonth = this.value; saveViewState(); renderReport(); });
