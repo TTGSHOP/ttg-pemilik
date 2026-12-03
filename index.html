@@ -3549,6 +3549,29 @@
         if (ok) toast("Laporan " + monthLabel(key) + " diunduh (" + (kind === "csv" ? "CSV" : "Excel") + ").", "ok");
         else toast("Gagal mengunduh laporan " + monthLabel(key) + " — coba lagi, atau periksa izin unduhan di browser.", "err");
       }
+      /* Tautan WhatsApp otomatis setelah pembayaran terverifikasi. Hanya
+         untuk pesanan yang pengirimannya lewat WhatsApp — berisi jasa
+         jalur WA (WA_ORDER_CATS: CV, PPT, Olah Data, Transkrip, Toko
+         Online, dicek lewat isWaOrderItem yang sama dengan kotak hijau
+         "Pengiriman via WhatsApp"). Pesanan thrifting / jasa file hasil
+         biasa mengembalikan "" sehingga tidak ikut membuka WhatsApp.
+         Pesannya hanya KONFIRMASI terverifikasi (nama pembeli, nomor
+         pesanan, jasa WA yang dipesan) — link toko belum ada saat
+         verifikasi, jadi link + login pemilik dijanjikan dikirim lewat
+         chat ini setelah toko selesai dibuat. */
+      function waVerifiedUrl(o) {
+        var waItems = (o.items || []).filter(isWaOrderItem);
+        if (!waItems.length) return "";
+        var phone = orderPhone(o);
+        if (!phone) return "";
+        var lines = waItems.map(function (it) { return "- " + (it.name || "Item") + " ×" + (Number(it.qty) || 1); });
+        var msg = "Halo kak " + (o.name || "Pembeli") + ", pembayaran untuk pesanan *" + (o.no || "-") + "* sudah *terverifikasi* ✅\n\n" +
+          "Jasa yang dipesan:\n" + lines.join("\n") + "\n\n" +
+          (orderHasTokoOnline(o)
+            ? "Tokonya sedang kami buat. Setelah selesai, link toko, link aplikasi pemilik, serta email & kata sandi pemilik akan kami kirim lewat chat WhatsApp ini. Terima kasih sudah pesan di TTG."
+            : "Pesanan kakak sedang kami proses — hasilnya akan kami kirim lewat chat WhatsApp ini. Terima kasih sudah pesan di TTG.");
+        return "https://wa.me/" + phone.replace(/[^0-9]/g, "").replace(/^0/, "62") + "?text=" + encodeURIComponent(msg);
+      }
       function orderAction(o, act) {
         if (act === "toggle") {
           if (S.currentView === "dashboard") {
@@ -3571,11 +3594,37 @@
           return;
         }
         if (act === "pay-ok") {
-          confirmModal("Verifikasi pembayaran?", "Tandai pesanan <b>" + esc(o.no) + "</b> sebagai <b>Sudah Bayar</b>? Pastikan uang " + rp(o.total) + " benar-benar sudah masuk ke rekening/DANA toko.", "Ya, Sudah Bayar", "green", function (btn) {
+          var waNote = waVerifiedUrl(o) ? " Setelah terverifikasi, <b>WhatsApp ke pembeli langsung dibuka</b> dengan pesan konfirmasi yang sudah terisi otomatis." : "";
+          confirmModal("Verifikasi pembayaran?", "Tandai pesanan <b>" + esc(o.no) + "</b> sebagai <b>Sudah Bayar</b>? Pastikan uang " + rp(o.total) + " benar-benar sudah masuk ke rekening/DANA toko." + waNote, "Ya, Sudah Bayar", "green", function (btn) {
+            /* Pesanan jalur WhatsApp: jendela WA disiapkan SEKARANG, di
+               dalam ketukan verifikasi ini juga — window.open harus
+               dipanggil selagi ketukan masih dihitung gestur pengguna,
+               kalau menunggu simpan (async) selesai bisa diblokir
+               browser. Jendela dibuka kosong dulu, lalu diarahkan ke
+               chat pembeli begitu pembayaran berhasil tersimpan. */
+            var waUrl = waVerifiedUrl(o);
+            var waWin = null;
+            if (waUrl) { try { waWin = window.open("", "_blank"); } catch (e) { waWin = null; } }
             btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
             o.payStatus = "Sudah Bayar";
-            saveOrder(o).then(function () { closeModal(); toast("Pesanan " + o.no + " terverifikasi Sudah Bayar.", "ok"); rerenderOrderViews(); })
-              .catch(function () { closeModal(); rerenderOrderViews(); });
+            saveOrder(o).then(function () {
+              closeModal();
+              if (waUrl) {
+                if (waWin) {
+                  try { waWin.location.assign(waUrl); } catch (e) { /* jendela sudah ditutup pemilik */ }
+                  toast("Pesanan " + o.no + " terverifikasi Sudah Bayar — WhatsApp ke pembeli dibuka.", "ok");
+                } else {
+                  toast("Pesanan " + o.no + " terverifikasi Sudah Bayar. WhatsApp tidak bisa dibuka otomatis — pakai tombol Chat WA Pembeli.", "ok");
+                }
+              } else {
+                toast("Pesanan " + o.no + " terverifikasi Sudah Bayar.", "ok");
+              }
+              rerenderOrderViews();
+            })
+              .catch(function () {
+                if (waWin) { try { waWin.close(); } catch (e) {} }
+                closeModal(); rerenderOrderViews();
+              });
           });
           return;
         }
