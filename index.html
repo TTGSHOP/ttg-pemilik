@@ -288,6 +288,15 @@
       .wa-deliv-num b{font-weight:800;letter-spacing:.02em}
       .wa-deliv-chat{display:flex;width:100%;margin-top:9px}
       .wa-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e3f2e8;color:#145c3a;border:1px solid #1d7a4f;font-size:11px;font-weight:700;vertical-align:middle;white-space:nowrap}
+      .hasil-row{padding:10px 0;border-top:1px dashed var(--line)}
+      .hasil-row:first-of-type{border-top:0;padding-top:2px}
+      .hasil-name{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+      .hasil-file{display:flex;align-items:center;gap:9px;margin-top:6px;flex-wrap:wrap}
+      .hasil-thumb{width:54px;height:54px;border-radius:9px;object-fit:cover;border:1px solid var(--line);cursor:pointer;flex:none;background:#eef2f6}
+      .hasil-file-name{font-size:13.5px;overflow-wrap:anywhere;min-width:0}
+      .hasil-link{font-size:13.5px;font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+      .hasil-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+      .hasil-none{font-size:13px;color:var(--ink-3);margin:3px 0 0}
       .wa-deliv-items{margin-top:9px;background:#fff;border:1px solid #1d7a4f;border-radius:10px;padding:9px 11px;font-size:13.5px}
       .wa-deliv-items .wd-title{font-weight:800;color:#145c3a;margin-bottom:3px}
       .wa-deliv-items ul{margin:0;padding:0;list-style:none}
@@ -1977,6 +1986,27 @@
          Transkrip, dan Toko Online. */
       var WA_ORDER_CATS = ["CV", "PPT", "Olah Data", "Transkrip", "Toko Online"];
       function isWaOrderItem(it) { return WA_ORDER_CATS.indexOf(itemCatOf(it)) >= 0; }
+      /* Kategori jasa yang hasilnya berupa FILE yang dilampirkan pemilik
+         per barang di detail pesanan: Undangan, Pamflet, Edit Foto.
+         Jasa jalur WhatsApp (WA_ORDER_CATS) TIDAK termasuk — hasilnya
+         dikoordinasikan lewat kotak WhatsApp, bukan lampiran per barang.
+         File/tautan hasil tersimpan di item itu sendiri sebagai
+         items[].hasil = { name, data, url }: data berisi data URL
+         base64 untuk file yang diunggah, url berisi tautan hasil. */
+      var FILE_RESULT_CATS = ["Undangan", "Pamflet", "Edit Foto"];
+      function isFileResultItem(it, o) {
+        if (!it || isWaOrderItem(it)) return false;
+        if (itemKindOf(it, o) !== "jasa") return false;
+        return FILE_RESULT_CATS.indexOf(itemCatOf(it)) >= 0;
+      }
+      /* Lampiran hasil sebuah item, dinormalisasi; null bila belum ada
+         file maupun tautan yang tersimpan. */
+      function itemHasil(it) {
+        var hs = it && it.hasil;
+        if (!hs || typeof hs !== "object") return null;
+        if (!hs.data && !hs.url) return null;
+        return { name: hs.name || "", data: hs.data || "", url: hs.url || "" };
+      }
       /* ================= PESANAN CAMPURAN (1 PAKET) =================
          Satu nomor TB bisa berisi jasa DAN thrifting sekaligus ("1 paket").
          Jenis tiap item ditentukan dari itemnya sendiri — penanda kind/
@@ -2162,6 +2192,42 @@
         if (cut >= 0) txt = txt.slice(0, cut);
         return txt.replace(/^\s+|\s+$/g, "");
       }
+      /* Blok "File Hasil per Barang" di detail pesanan: satu baris untuk
+         tiap barang yang hasilnya berupa file (Undangan, Pamflet, Edit
+         Foto — lihat isFileResultItem). Barang yang sudah punya lampiran
+         menampilkan file/tautannya beserta tombol Unduh/Ganti/Hapus;
+         yang belum punya menampilkan tombol "Lampirkan File Hasil".
+         Jasa jalur WhatsApp tidak muncul di blok ini. */
+      function itemHasilBlockHtml(o) {
+        var rows = [];
+        (o.items || []).forEach(function (it, idx) {
+          if (!isFileResultItem(it, o)) return;
+          var hs = itemHasil(it);
+          var r = '<div class="hasil-row"><div class="hasil-name">' + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</div>";
+          if (hs) {
+            r += '<div class="hasil-file">';
+            if (hs.data && hs.data.indexOf("data:image/") === 0) {
+              r += '<img class="hasil-thumb" src="' + esc(hs.data) + '" alt="File hasil ' + esc(it.name || "Item") + '" data-hasil-view="' + idx + '" loading="lazy" />';
+            }
+            if (hs.data) r += '<span class="hasil-file-name">📎 ' + esc(hs.name || "File hasil") + "</span>";
+            if (hs.url) r += '<a class="hasil-link" href="' + esc(hs.url) + '" target="_blank" rel="noopener">Buka tautan hasil ↗</a>';
+            r += "</div>";
+            r += '<div class="hasil-actions">' +
+              (hs.data ? '<button class="btn small" type="button" data-hasil-act="download" data-hasil-idx="' + idx + '">Unduh File</button>' : "") +
+              '<button class="btn small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '">Ganti</button>' +
+              '<button class="btn ghost-danger small" type="button" data-hasil-act="remove" data-hasil-idx="' + idx + '">Hapus</button></div>';
+          } else {
+            r += '<p class="hasil-none">Belum ada file hasil untuk barang ini.</p>' +
+              '<div class="hasil-actions"><button class="btn gold small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '">Lampirkan File Hasil</button></div>';
+          }
+          r += "</div>";
+          rows.push(r);
+        });
+        if (!rows.length) return "";
+        return '<div class="detail-block"><h4>File Hasil per Barang</h4>' +
+          '<p style="margin-bottom:2px">Lampirkan file hasil (gambar/PDF) atau tautan hasil untuk tiap barang di bawah ini. Lampiran tersimpan di pesanan ini dan bisa diganti atau dihapus kapan saja.</p>' +
+          rows.join("") + "</div>";
+      }
       function orderDetailHtml(o) {
         var ap = o.addrParts || {};
         var addrLines = "";
@@ -2214,6 +2280,10 @@
           '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>" +
           (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
           "</div>";
+        /* File hasil per barang (Undangan/Pamflet/Edit Foto) — tepat di
+           bawah Isi Pesanan, supaya pemilik melampirkan hasil tiap barang
+           dari detail pesanan ini juga. */
+        h += itemHasilBlockHtml(o);
         h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
           (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
         h += invFormsHtml(invForms);
@@ -2351,6 +2421,24 @@
           /* Foto Data Undangan: ketuk thumbnail untuk memperbesar, memakai
              pemirsa gambar yang sama seperti bukti pembayaran. */
           card.querySelectorAll("[data-inv-photo]").forEach(function (im) {
+            im.addEventListener("click", function () { openViewer(im.getAttribute("src")); });
+          });
+          /* File hasil per barang: tombol Lampirkan/Ganti membuka dialog
+             lampiran, Hapus melepas lampiran, Unduh mengunduh file yang
+             tersimpan, dan ketuk thumbnail gambar memperbesarnya. */
+          card.querySelectorAll("[data-hasil-act]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var idx = Number(btn.getAttribute("data-hasil-idx"));
+              var act = btn.getAttribute("data-hasil-act");
+              if (act === "attach") openItemHasilDialog(o, idx);
+              else if (act === "remove") removeItemHasil(o, idx);
+              else if (act === "download") {
+                var hs = itemHasil((o.items || [])[idx]);
+                if (hs && hs.data) downloadDataURL(hs.data, hs.name || "file-hasil");
+              }
+            });
+          });
+          card.querySelectorAll("[data-hasil-view]").forEach(function (im) {
             im.addEventListener("click", function () { openViewer(im.getAttribute("src")); });
           });
         });
@@ -3699,6 +3787,84 @@
           it.istatus = prevIstatus;
           if (selEl) selEl.value = prev;
           toast("Gagal menyimpan status item: " + (e && e.message ? e.message : e), "err");
+        });
+      }
+      /* Simpan/hapus lampiran hasil SATU item (items[].hasil) dengan
+         update tertarget HANYA kolom items (saveOrderItemsOnly) — bukan
+         saveOrder seluruh baris — supaya kolom lain pesanan (bukti bayar,
+         status bayar, delivery, dll.) tidak tertimpa salinan lama di
+         memori. Pesanan diambil ulang dari daftar terkini lebih dulu,
+         dan nilai lama dikembalikan bila simpan gagal. */
+      function saveItemHasil(o, idx, hasil) {
+        var target = orderById(o.id) || o;
+        var it = (target.items || [])[idx];
+        if (!it) return Promise.reject(new Error("Barang tidak ditemukan di pesanan ini."));
+        var hadPrev = Object.prototype.hasOwnProperty.call(it, "hasil");
+        var prev = it.hasil;
+        if (hasil) it.hasil = hasil; else delete it.hasil;
+        return saveOrderItemsOnly(target).catch(function (e) {
+          if (hadPrev) it.hasil = prev; else delete it.hasil;
+          throw e;
+        });
+      }
+      /* Dialog "Lampirkan File Hasil" untuk satu barang: pemilik bisa
+         mengunggah file (gambar/PDF, maks. 5 MB — disimpan sebagai data
+         URL base64) atau menempel tautan hasil (mis. link undangan).
+         Isian tautan disimpan sebagai draf di perangkat, mengikuti pola
+         form pemilik lain; pilihan file tidak bisa disimpan peramban. */
+      function openItemHasilDialog(o, idx) {
+        var it = (o.items || [])[idx];
+        if (!it) return;
+        var cur = itemHasil(it) || { name: "", data: "", url: "" };
+        var draftKey = "itemhasil-" + o.id + "-" + idx;
+        var formDraft = draftLoad(draftKey);
+        var initUrl = (formDraft && typeof formDraft.url === "string") ? formDraft.url : (cur.url || "");
+        openModal("<h3>Lampirkan File Hasil</h3>" +
+          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>. Unggah file hasil (gambar/PDF) atau tempel tautan hasil, mis. link undangan online — isi salah satu saja sudah cukup.</p>" +
+          (cur.data ? '<p class="hint">File terlampir saat ini: <b>' + esc(cur.name || "File hasil") + "</b> — pilih file baru hanya bila ingin menggantinya.</p>" : "") +
+          '<div class="field"><label for="ihFile">Upload file hasil (gambar/PDF, maks. 5 MB)</label><input class="input" id="ihFile" type="file" accept="image/*,.pdf,application/pdf" /></div>' +
+          '<div class="field"><label for="ihUrl">Atau tautan hasil</label><input class="input" id="ihUrl" type="url" inputmode="url" placeholder="https://…" value="' + esc(initUrl) + '" /></div>' +
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn gold" id="mOk" type="button">Simpan File Hasil</button></div>');
+        $("mCancel").addEventListener("click", closeModal);
+        $("ihUrl").addEventListener("input", function () { draftSave(draftKey, { url: this.value }); });
+        $("mOk").addEventListener("click", function () {
+          var f = $("ihFile").files[0];
+          var url = $("ihUrl").value.trim();
+          if (f && f.size > 5 * 1024 * 1024) { toast("File hasil melebihi 5 MB.", "err"); return; }
+          if (!f && !url && !cur.data) { toast("Pilih file hasil atau isi tautan dulu.", "err"); return; }
+          var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
+          var build = f
+            ? fileToDataURL(f, 0).then(function (d) { return { name: f.name, data: d, url: url }; })
+            : Promise.resolve({ name: cur.name || "", data: cur.data || "", url: url });
+          build.then(function (hasil) { return saveItemHasil(o, idx, hasil); }).then(function () {
+            draftClear(draftKey);
+            closeModal();
+            toast("File hasil untuk “" + (it.name || "Item") + "” tersimpan di pesanan " + (o.no || "") + ".", "ok");
+            rerenderOrderViews();
+          }).catch(function (e) {
+            closeModal();
+            toast("Gagal menyimpan file hasil: " + (e && e.message ? e.message : e), "err");
+            rerenderOrderViews();
+          });
+        });
+      }
+      /* Lepas lampiran hasil satu barang dari pesanannya (setelah
+         konfirmasi), tetap lewat update tertarget kolom items. */
+      function removeItemHasil(o, idx) {
+        var it = (o.items || [])[idx];
+        var hs = itemHasil(it);
+        if (!it || !hs) return;
+        confirmModal("Hapus file hasil?", "Lampiran hasil untuk <b>" + esc(it.name || "Item") + "</b> pada pesanan <b>" + esc(o.no) + "</b> (" + esc(hs.name || hs.url || "tautan hasil") + ") akan dilepas dari pesanan ini.", "Ya, Hapus", "danger", function (btn) {
+          btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menghapus…';
+          saveItemHasil(o, idx, null).then(function () {
+            closeModal();
+            toast("File hasil “" + (it.name || "Item") + "” dihapus dari pesanan " + (o.no || "") + ".", "ok");
+            rerenderOrderViews();
+          }).catch(function (e) {
+            closeModal();
+            toast("Gagal menghapus file hasil: " + (e && e.message ? e.message : e), "err");
+            rerenderOrderViews();
+          });
         });
       }
       function onStatusSelect(o, sel) {
