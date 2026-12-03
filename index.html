@@ -191,6 +191,17 @@
       .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
       .chip.kind-jasa{background:var(--blue-soft);color:var(--blue)}
       .chip.kind-thrift{background:var(--gold-soft);color:var(--gold-strong)}
+      .chip.kind-mix{background:var(--navy-soft);color:var(--navy);border:1px solid var(--navy)}
+      .kind-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:middle;white-space:nowrap}
+      .kind-tag.jasa{background:var(--blue-soft);color:var(--blue)}
+      .kind-tag.thrift{background:var(--gold-soft);color:var(--gold-strong)}
+      .pstat-sel{margin-left:6px;padding:2px 6px;border-radius:999px;border:1.5px solid var(--amber);background:var(--amber-soft);color:var(--amber);font-size:11px;font-weight:700;vertical-align:middle;max-width:118px}
+      .pstat-sel.st-belum{border-color:var(--amber);background:var(--amber-soft);color:var(--amber)}
+      .pstat-sel.st-diproses{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+      .pstat-sel.st-selesai{border-color:var(--green);background:var(--green-soft);color:var(--green)}
+      .chip.pstat-belum{background:var(--amber-soft);color:var(--amber)}
+      .chip.pstat-diproses{background:var(--blue-soft);color:var(--blue)}
+      .chip.pstat-selesai{background:var(--green-soft);color:var(--green)}
       .chip.pay-belum{background:var(--red-soft);color:var(--red)}
       .chip.pay-menunggu{background:var(--amber-soft);color:var(--amber)}
       .chip.pay-lunas{background:var(--green-soft);color:var(--green)}
@@ -1851,6 +1862,9 @@
         return '<span class="chip ' + cls + '">' + esc(o.status) + "</span>";
       }
       function kindChip(o) {
+        if (typeof isMixedOrder === "function" && isMixedOrder(o)) {
+          return '<span class="chip kind-mix">📦 1 Paket — Jasa Online + Thrifting</span>';
+        }
         return o.kind === "thrifting"
           ? '<span class="chip kind-thrift">🛍️ Thrifting</span>'
           : '<span class="chip kind-jasa">🧾 Jasa Online</span>';
@@ -1951,34 +1965,106 @@
          Transkrip, dan Toko Online. */
       var WA_ORDER_CATS = ["CV", "PPT", "Olah Data", "Transkrip", "Toko Online"];
       function isWaOrderItem(it) { return WA_ORDER_CATS.indexOf(itemCatOf(it)) >= 0; }
+      /* ================= PESANAN CAMPURAN (1 PAKET) =================
+         Satu nomor TB bisa berisi jasa DAN thrifting sekaligus ("1 paket").
+         Jenis tiap item ditentukan dari itemnya sendiri — penanda kind/
+         fisik pada item bila ada, selain itu dari produknya (pid, atau
+         dicocokkan dari nama produk untuk pesanan lama): produk fisik =
+         Thrifting, produk non-fisik = Jasa Online. Jenis di level pesanan
+         (o.kind) hanya jadi cadangan bila itemnya tidak bisa ditentukan. */
+      function itemProductOf(it) {
+        if (!it) return null;
+        var p = it.pid ? prodById(it.pid) : null;
+        if (!p && it.name) {
+          for (var i = 0; i < S.products.length; i++) if (S.products[i].name === it.name) { p = S.products[i]; break; }
+        }
+        return p;
+      }
+      function itemKindOf(it, o) {
+        if (!it) return "jasa";
+        if (it.kind === "thrifting" || it.kind === "jasa") return it.kind;
+        if (it.jenis === "thrifting" || it.jenis === "jasa") return it.jenis;
+        if (it.fisik === true) return "thrifting";
+        if (it.fisik === false) return "jasa";
+        var p = itemProductOf(it);
+        if (p) return p.fisik ? "thrifting" : "jasa";
+        if (it.cat) return "jasa";
+        return (o && o.kind === "thrifting") ? "thrifting" : "jasa";
+      }
+      /* Jenis-jenis yang benar-benar ada di isi pesanan ini. */
+      function orderKinds(o) {
+        var hasJasa = false, hasThrift = false;
+        var items = (o && o.items) || [];
+        if (items.length) {
+          items.forEach(function (it) {
+            if (itemKindOf(it, o) === "thrifting") hasThrift = true; else hasJasa = true;
+          });
+        } else if (o && o.kind === "thrifting") hasThrift = true;
+        else hasJasa = true;
+        return { jasa: hasJasa, thrifting: hasThrift };
+      }
+      function isMixedOrder(o) { var k = orderKinds(o); return k.jasa && k.thrifting; }
+      /* Label jenis kecil di sebelah nama item — dipakai pada pesanan
+         campuran supaya pemilik langsung tahu item mana yang jasa dan
+         mana yang thrifting. */
+      function kindTagHtml(it, o) {
+        return itemKindOf(it, o) === "thrifting"
+          ? '<span class="kind-tag thrift">Thrifting</span>'
+          : '<span class="kind-tag jasa">Jasa Online</span>';
+      }
+      /* ================= STATUS PROSES PER ITEM =================
+         Tiap produk di dalam pesanan punya status prosesnya sendiri —
+         Belum / Diproses / Selesai — terpisah dari status pesanan
+         keseluruhan. Disimpan di item pesanan (items[].pstatus) lewat
+         saveOrder seperti data pesanan lain, jadi pembeli bisa melihat
+         kemajuan tiap produknya di Riwayat toko pembeli. */
+      var ITEM_PSTATUSES = ["Belum", "Diproses", "Selesai"];
+      function itemPstatus(it) {
+        return (it && ITEM_PSTATUSES.indexOf(it.pstatus) >= 0) ? it.pstatus : "Belum";
+      }
+      function pstatusChipHtml(it) {
+        var ps = itemPstatus(it);
+        var cls = ps === "Selesai" ? "pstat-selesai" : (ps === "Diproses" ? "pstat-diproses" : "pstat-belum");
+        return '<span class="chip ' + cls + '">' + esc(ps) + "</span>";
+      }
       /* Daftar isi pesanan untuk blok "Isi Pesanan" di detail pesanan:
          nama, jumlah, harga per baris — jasa yang dipesan lewat WhatsApp
          diberi label "via WhatsApp" supaya pemilik langsung tahu jasa
          mana saja yang datangnya dari jalur WA. */
       function orderItemsListHtml(o) {
-        return (o.items || []).map(function (it) {
+        var mixed = isMixedOrder(o);
+        return (o.items || []).map(function (it, idx) {
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
           var img = orderItemImg(it);
           var thumb = img
             ? '<img class="it-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(it.name || "Item") + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />'
             : '<span class="it-thumb" aria-hidden="true"></span>';
           var waTag = isWaOrderItem(it) ? '<span class="wa-tag">via WhatsApp</span>' : "";
-          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + waTag + "</span><span class='it-price'>" + line + "</span></li>";
+          var kindTag = mixed ? kindTagHtml(it, o) : "";
+          /* Status proses per item: pemilik mengetuk untuk mengganti
+             (Belum / Diproses / Selesai), langsung tersimpan ke pesanan. */
+          var ps = itemPstatus(it);
+          var psCls = ps === "Selesai" ? "st-selesai" : (ps === "Diproses" ? "st-diproses" : "st-belum");
+          var psSel = '<select class="pstat-sel ' + psCls + '" data-pstat="' + idx + '" aria-label="Status proses ' + esc(it.name || "Item") + '" title="Status proses item ini — ketuk untuk mengganti">' +
+            ITEM_PSTATUSES.map(function (s) { return '<option value="' + s + '"' + (s === ps ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select>";
+          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + kindTag + waTag + psSel + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
       }
       function orderCardHtml(o, compact, grouped) {
         var isNew = !!S.unseen[o.id] && o.status !== "Dibatalkan";
+        var kinds = orderKinds(o);
+        var mixed = kinds.jasa && kinds.thrifting;
         var items = (o.items || []).map(function (it) {
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
           var img = orderItemImg(it);
           var thumb = img
             ? '<img class="it-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(it.name || "Item") + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />'
             : '<span class="it-thumb" aria-hidden="true"></span>';
-          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</span><span class='it-price'>" + line + "</span></li>";
+          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + (mixed ? kindTagHtml(it, o) : "") + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
         var subtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
         var totals = '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(subtotal) + "</span></div>" +
-          (o.kind === "thrifting" ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
+          (kinds.thrifting ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
           '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>";
         var html = '<article class="order-card' + (isNew ? " is-new" : "") + '" data-oid="' + o.id + '">' +
           '<div class="oc-top"><span class="oc-no">' + esc(o.no || "-") + "</span>" +
@@ -2105,10 +2191,13 @@
            jasa yang pemesanannya lewat WhatsApp) tanpa harus menggulir
            kembali ke kartu pesanan di atas. */
         var isiSubtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
+        var kinds = orderKinds(o);
         var waItemNames = (o.items || []).filter(isWaOrderItem).map(function (it) { return it.name || "Item"; });
-        h += '<div class="detail-block"><h4>Isi Pesanan</h4><ul class="oc-items">' + orderItemsListHtml(o) + "</ul>" +
+        h += '<div class="detail-block"><h4>Isi Pesanan</h4>' +
+          (kinds.jasa && kinds.thrifting ? '<p style="margin-bottom:4px">Pesanan <b>1 paket</b> — berisi <b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
+          '<ul class="oc-items">' + orderItemsListHtml(o) + "</ul>" +
           '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(isiSubtotal) + "</span></div>" +
-          (o.kind === "thrifting" ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
+          (kinds.thrifting ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
           '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>" +
           (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
           "</div>";
@@ -2145,9 +2234,10 @@
           h += '<div class="detail-block"><h4>Refund</h4><p>Permintaan refund pembeli sudah ditolak.</p></div>';
         }
 
-        /* Pengiriman thrifting */
-        if (o.kind === "thrifting") {
-          h += '<div class="detail-block"><h4>Pengiriman</h4>' +
+        /* Pengiriman thrifting — tampil bila pesanan berisi barang
+           thrifting, termasuk pada pesanan campuran (1 paket). */
+        if (kinds.thrifting) {
+          h += '<div class="detail-block"><h4>Pengiriman' + (kinds.jasa ? " (Thrifting)" : "") + '</h4>' +
             "<p>Kurir: <b>" + esc(o.shipName || "-") + "</b>" + (o.shipZone ? " · Zona: " + esc(o.shipZone) : "") + (o.shipWeightKg ? " · Berat: " + esc(o.shipWeightKg) + " kg" : "") + "</p>" +
             "<p>Nomor resi: <b>" + (o.resi ? esc(o.resi) : "belum diisi") + "</b></p>" +
             (o.buyerReceivedAt ? "<p>✅ Pembeli menandai pesanan <b>sudah diterima</b> pada " + esc(o.buyerReceivedAt) + ".</p>" : (o.status === "Dikirim" ? "<p>Menunggu pembeli menandai “Pesanan Diterima”, atau ubah status ke Selesai.</p>" : "")) +
@@ -2159,7 +2249,7 @@
            sama seperti yang dilihat pembeli di tokonya (link toko & login
            pemilik dikirim lewat WhatsApp ke nomor pembeli). Jasa lain
            tetap pakai blok File Hasil & Revisi seperti biasa. */
-        if (o.kind === "jasa" && orderHasTokoOnline(o)) {
+        if (kinds.jasa && orderHasTokoOnline(o)) {
           h += waDeliveryBoxHtml(o);
           if (o.revisionPending || (Array.isArray(o.revisionRequests) && o.revisionRequests.length)) {
             var leftTxtTO = o.revisionExhausted ? "Kuota revisi sudah habis" : ("Sisa revisi pembeli: " + Math.max(1, o.revisionLeft) + " dari 3");
@@ -2177,7 +2267,7 @@
           }
         }
         /* Revisi jasa */
-        else if (o.kind === "jasa") {
+        else if (kinds.jasa) {
           var leftTxt = o.revisionExhausted ? "Kuota revisi sudah habis" : ("Sisa revisi pembeli: " + Math.max(1, o.revisionLeft) + " dari 3");
           h += '<div class="detail-block"><h4>File Hasil & Revisi</h4>';
           if (o.delivery && o.delivery.fileName) {
@@ -2203,7 +2293,7 @@
         }
 
         /* Status */
-        var stages = o.kind === "thrifting" ? ["Baru", "Diproses", "Dikirim", "Selesai"] : ["Baru", "Diproses", "Selesai"];
+        var stages = kinds.thrifting ? ["Baru", "Diproses", "Dikirim", "Selesai"] : ["Baru", "Diproses", "Selesai"];
         var finalLocked = o.status === "Selesai" || o.status === "Dibatalkan";
         var idx = stages.indexOf(o.status);
         var opts = stages.map(function (s, i) {
@@ -2240,6 +2330,9 @@
           });
           var sel = card.querySelector("[data-status-sel]");
           if (sel) sel.addEventListener("change", function () { onStatusSelect(o, sel); });
+          card.querySelectorAll("[data-pstat]").forEach(function (psel) {
+            psel.addEventListener("change", function () { onItemPstatusChange(o, Number(psel.getAttribute("data-pstat")), psel.value, psel); });
+          });
           var proof = card.querySelector("[data-proof]");
           if (proof) proof.addEventListener("click", function () { openViewer(proof.getAttribute("src")); });
           /* Foto Data Undangan: ketuk thumbnail untuk memperbesar, memakai
@@ -2265,7 +2358,7 @@
         var wantTab = (S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : "aktif";
         return S.orders.filter(function (o) {
           if (orderTabOf(o) !== wantTab) return false;
-          if (kind !== "semua" && o.kind !== kind) return false;
+          if (kind !== "semua" && !orderKinds(o)[kind]) return false;
           if (stage === "menunggu") { if (o.payStatus !== "Menunggu Verifikasi") return false; }
           else if (stage === "refund") { if (o.refundReq !== "Diminta") return false; }
           else if (stage === "lewat") { if (!isOverdue(o)) return false; }
@@ -2574,11 +2667,13 @@
         if (!phoneDisplay) phoneDisplay = o.phone || ap.hp || "";
         var invForms = (typeof orderInvForms === "function") ? orderInvForms(o) : [];
         var noteText = (typeof cleanBuyerNote === "function") ? cleanBuyerNote(o.note, invForms) : (o.note || "");
+        var archMixed = (typeof isMixedOrder === "function") && isMixedOrder(o);
         var items = (o.items || []).map(function (it) {
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
           var img = (typeof orderItemImg === "function") ? orderItemImg(it) : "";
           var thumb = img ? '<img class="it-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(it.name || "Item") + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />' : '<span class="it-thumb" aria-hidden="true"></span>';
-          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</span><span class='it-price'>" + line + "</span></li>";
+          var tags = (archMixed && typeof kindTagHtml === "function" ? kindTagHtml(it, o) : "") + " " + ((typeof pstatusChipHtml === "function") ? pstatusChipHtml(it) : "");
+          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + tags + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
         var subtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
         var h = '<div class="oc-detail">';
@@ -2589,7 +2684,7 @@
         if (invForms.length && typeof invFormsHtml === "function") h += invFormsHtml(invForms);
         h += '<div class="detail-block"><h4>Isi Pesanan</h4><ul class="oc-items">' + items + "</ul>" +
           '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(subtotal) + "</span></div>" +
-          (o.kind === "thrifting" ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
+          (orderKinds(o).thrifting ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
           '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div></div>";
         h += '<div class="detail-block"><h4>Pembayaran &amp; Status Terakhir</h4><p>Metode: <b>' + esc(o.payment || "–") + "</b> · Status bayar: <b>" + esc(o.payStatus || "–") + "</b> · Status pesanan: <b>" + esc(o.status || "–") + "</b></p>" +
           (o.resi ? "<p>Nomor resi: <b>" + esc(o.resi) + "</b></p>" : "") +
@@ -2669,15 +2764,15 @@
       function archivedOrderAction(o, act) {
         if (act === "toggle") { S.openArsipOrders[o.id] = !S.openArsipOrders[o.id]; renderArsip(); return; }
         if (act === "restore") {
-          confirmModal("Pulihkan pesanan?", "Pesanan <b>" + esc(o.no || "-") + "</b> akan dikembalikan dari Arsip ke Kelola Pesanan dengan status terakhirnya (<b>" + esc(o.status || "Baru") + "</b>)." + (o.kind === "thrifting" && o.stockRestored ? " Stok thrifting yang dulu dikembalikan akan dikurangi lagi mengikuti isi pesanan ini." : ""), "Ya, Pulihkan", "primary", function (btn) {
+          confirmModal("Pulihkan pesanan?", "Pesanan <b>" + esc(o.no || "-") + "</b> akan dikembalikan dari Arsip ke Kelola Pesanan dengan status terakhirnya (<b>" + esc(o.status || "Baru") + "</b>)." + (orderKinds(o).thrifting && o.stockRestored ? " Stok thrifting yang dulu dikembalikan akan dikurangi lagi mengikuti isi pesanan ini." : ""), "Ya, Pulihkan", "primary", function (btn) {
             btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Memulihkan…';
             o.archived = false; o.archivedAt = "";
             var jobs = [saveOrder(o)];
-            if (o.kind === "thrifting" && o.stockRestored) {
+            if (orderKinds(o).thrifting && o.stockRestored) {
               o.stockRestored = false;
               jobs[0] = saveOrder(o);
               var touched = {};
-              (o.items || []).forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p) { p.stock = Math.max(0, (Number(p.stock) || 0) - (Number(it.qty) || 1)); touched[p.id] = p; } });
+              (o.items || []).forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p && p.fisik) { p.stock = Math.max(0, (Number(p.stock) || 0) - (Number(it.qty) || 1)); touched[p.id] = p; } });
               Object.keys(touched).forEach(function (k) { jobs.push(saveProductRow(touched[k])); });
             }
             Promise.all(jobs).then(function () {
@@ -3270,7 +3365,7 @@
           var d = new Date(o.created || Date.now());
           return {
             tanggal: pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear(),
-            no: o.no || "", pembeli: o.name || "", jenis: o.kind === "thrifting" ? "Thrifting" : "Jasa Online",
+            no: o.no || "", pembeli: o.name || "", jenis: isMixedOrder(o) ? "Jasa Online + Thrifting (1 Paket)" : (orderKinds(o).thrifting ? "Thrifting" : "Jasa Online"),
             item: itemsText(o), status: o.status || "", bayar: o.payStatus || "",
             subtotal: Number(o.subtotal) || Math.max(0, (Number(o.total) || 0) - (Number(o.ongkir) || 0)),
             ongkir: Number(o.ongkir) || 0, total: Number(o.total) || 0
@@ -3517,12 +3612,30 @@
         if (act === "delivery-upload") { openDeliveryDialog(o, false); return; }
         if (act === "revision-upload") { openDeliveryDialog(o, true); return; }
       }
+      /* Ganti status proses satu item di dalam pesanan (Belum / Diproses /
+         Selesai) — tersimpan di items[].pstatus pada pesanan yang sama,
+         terpisah dari status pesanan keseluruhan. */
+      function onItemPstatusChange(o, idx, value, selEl) {
+        var it = (o.items || [])[idx];
+        if (!it || ITEM_PSTATUSES.indexOf(value) < 0) return;
+        var prev = itemPstatus(it);
+        if (value === prev) return;
+        it.pstatus = value;
+        saveOrder(o).then(function () {
+          toast("Status proses “" + (it.name || "Item") + "” di " + (o.no || "pesanan ini") + " sekarang: " + value + ".", "ok");
+          rerenderOrderViews();
+        }).catch(function (e) {
+          it.pstatus = prev;
+          if (selEl) selEl.value = prev;
+          toast("Gagal menyimpan status item: " + (e && e.message ? e.message : e), "err");
+        });
+      }
       function onStatusSelect(o, sel) {
         var target = sel.value;
         if (target === o.status) return;
         if (target === "Dibatalkan") { sel.value = o.status; openCancelDialog(o); return; }
         if (target === "Dikirim") { sel.value = o.status; openResiDialog(o); return; }
-        if (target === "Selesai" && o.kind === "jasa") { sel.value = o.status; openDeliveryDialog(o, !!o.revisionPending); return; }
+        if (target === "Selesai" && orderKinds(o).jasa) { sel.value = o.status; openDeliveryDialog(o, !!o.revisionPending); return; }
         confirmModal("Ubah status pesanan?", "Status pesanan <b>" + esc(o.no) + "</b> berubah dari <b>" + esc(o.status) + "</b> menjadi <b>" + esc(target) + "</b>.", "Ya, Ubah Status", "primary", function (btn) {
           btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
           o.status = target;
@@ -3556,7 +3669,7 @@
         var draftKey = "cancel-" + o.id;
         var formDraft = draftLoad(draftKey);
         openModal("<h3>Batalkan Pesanan " + esc(o.no) + "</h3><p class='m-sub'>Pilih alasan pembatalan. Pesanan berstatus final “Dibatalkan” dan tidak bisa diubah lagi." +
-          (o.kind === "thrifting" ? " Stok barang thrifting di pesanan ini otomatis kembali." : "") + "</p>" +
+          (orderKinds(o).thrifting ? " Stok barang thrifting di pesanan ini otomatis kembali." : "") + "</p>" +
           reasons.map(function (r, i) {
             return '<label class="radio-row"><input type="radio" name="cancelReason" value="' + esc(r) + '"' + ((formDraft && formDraft.reason === r) || (!formDraft && i === 0) ? " checked" : "") + ' /><span class="r-txt"><b>' + esc(r) + "</b></span></label>";
           }).join("") +
@@ -3579,15 +3692,16 @@
           var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Membatalkan…';
           o.status = "Dibatalkan"; o.cancelReason = reason;
           var jobs = [saveOrder(o)];
-          if (o.kind === "thrifting" && !o.stockRestored) {
+          var cancelHasThrift = orderKinds(o).thrifting;
+          if (cancelHasThrift && !o.stockRestored) {
             o.stockRestored = true;
             jobs[0] = saveOrder(o);
             (o.items || []).forEach(function (it) {
               var p = it.pid ? prodById(it.pid) : null;
-              if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
+              if (p && p.fisik) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
             });
           }
-          Promise.all(jobs).then(function () { draftClear(draftKey); closeModal(); toast("Pesanan " + o.no + " dibatalkan." + (o.kind === "thrifting" ? " Stok thrifting sudah dikembalikan." : ""), "ok"); rerenderOrderViews(); })
+          Promise.all(jobs).then(function () { draftClear(draftKey); closeModal(); toast("Pesanan " + o.no + " dibatalkan." + (cancelHasThrift ? " Stok thrifting sudah dikembalikan." : ""), "ok"); rerenderOrderViews(); })
             .catch(function () { closeModal(); rerenderOrderViews(); });
         });
       }
@@ -3596,7 +3710,7 @@
            tidak dihapus permanen dari database. Pesanan hilang dari Kelola
            Pesanan & Dashboard, tapi detailnya tetap tersimpan di tab Arsip,
            bisa dibuka lagi, dipulihkan, atau baru dihapus permanen dari sana. */
-        var isThrift = o.kind === "thrifting";
+        var isThrift = orderKinds(o).thrifting;
         var stockNote = "";
         if (isThrift && !o.stockRestored) stockNote = " Stok barang thrifting di pesanan ini akan dikembalikan seperti saat pembatalan.";
         else if (isThrift && o.stockRestored) stockNote = " Stok thrifting pesanan ini sudah dikembalikan sebelumnya, jadi tidak dikembalikan lagi.";
@@ -3616,7 +3730,7 @@
                 if (!p && it.name) {
                   for (var i = 0; i < S.products.length; i++) if (S.products[i].name === it.name) { p = S.products[i]; break; }
                 }
-                if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
+                if (p && p.fisik) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
               });
             }
             o.archived = true;
@@ -3667,8 +3781,9 @@
       function openOrderForm(existing) {
         var isEdit = !!existing;
         var kind = isEdit ? (existing.kind || "jasa") : "jasa";
+        if (isEdit && isMixedOrder(existing)) kind = "campuran";
         var items = isEdit
-          ? (existing.items || []).map(function (it) { return { pid: it.pid ? String(it.pid) : "", name: it.name || "", price: Number(it.price) || 0, qty: Number(it.qty) || 1, img: it.img || "", inv_form: it.inv_form || null }; })
+          ? (existing.items || []).map(function (it) { return { pid: it.pid ? String(it.pid) : "", name: it.name || "", price: Number(it.price) || 0, qty: Number(it.qty) || 1, img: it.img || "", inv_form: it.inv_form || null, cat: it.cat || "", pstatus: it.pstatus || "" }; })
           : [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
         if (!items.length) items = [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
         var PAY_METHODS = ["Transfer Bank", "DANA", "Tunai", "Lainnya"];
@@ -3693,7 +3808,7 @@
         if (formDraft) {
           if (!isEdit && (formDraft.kind === "jasa" || formDraft.kind === "thrifting")) kind = formDraft.kind;
           if (Array.isArray(formDraft.items) && formDraft.items.length) {
-            items = formDraft.items.map(function (it) { return { pid: it && it.pid ? String(it.pid) : "", name: (it && it.name) || "", price: Number(it && it.price) || 0, qty: Number(it && it.qty) || 1, img: (it && it.img) || "", inv_form: (it && it.inv_form) || null }; });
+            items = formDraft.items.map(function (it) { return { pid: it && it.pid ? String(it.pid) : "", name: (it && it.name) || "", price: Number(it && it.price) || 0, qty: Number(it && it.qty) || 1, img: (it && it.img) || "", inv_form: (it && it.inv_form) || null, cat: (it && it.cat) || "", pstatus: (it && it.pstatus) || "" }; });
           }
           if (typeof formDraft.name === "string") initName = formDraft.name;
           if (typeof formDraft.phone === "string") initPhone = formDraft.phone;
@@ -3712,7 +3827,7 @@
         }
 
         var kindHtml = isEdit
-          ? '<div class="field"><label>Jenis pesanan</label><p style="margin:0">' + (kind === "thrifting" ? '<span class="chip kind-thrift">Thrifting</span>' : '<span class="chip kind-jasa">Jasa Online</span>') + ' <span style="font-size:12.5px;color:var(--ink-3)">— jenis pesanan tidak bisa diubah</span></p></div>'
+          ? '<div class="field"><label>Jenis pesanan</label><p style="margin:0">' + (kind === "campuran" ? '<span class="chip kind-mix">📦 1 Paket — Jasa Online + Thrifting</span>' : (kind === "thrifting" ? '<span class="chip kind-thrift">Thrifting</span>' : '<span class="chip kind-jasa">Jasa Online</span>')) + ' <span style="font-size:12.5px;color:var(--ink-3)">— jenis pesanan tidak bisa diubah</span></p></div>'
           : '<div class="field"><label>Jenis pesanan</label><div class="seg" id="moKindSeg" style="margin-bottom:6px">' +
             '<button type="button" data-mkind="jasa"' + (kind === "jasa" ? ' class="active"' : "") + '>Jasa Online</button>' +
             '<button type="button" data-mkind="thrifting"' + (kind === "thrifting" ? ' class="active"' : "") + '>Thrifting</button></div>' +
@@ -3721,7 +3836,7 @@
         openModal(
           "<h3>" + (isEdit ? "Edit Isi Pesanan " + esc(existing.no || "") : "Buat Pesanan Manual") + "</h3>" +
           '<p class="m-sub">' + (isEdit
-            ? "Ubah isi pesanan ini — total harga dihitung ulang otomatis saat disimpan." + (kind === "thrifting" ? (existing.stockRestored ? " Pesanan ini stoknya sudah dikembalikan, jadi perubahan barang tidak mengubah stok." : " Perubahan barang thrifting otomatis menyesuaikan stok.") : "")
+            ? "Ubah isi pesanan ini — total harga dihitung ulang otomatis saat disimpan." + (kind !== "jasa" ? (existing.stockRestored ? " Pesanan ini stoknya sudah dikembalikan, jadi perubahan barang tidak mengubah stok." : " Perubahan barang thrifting otomatis menyesuaikan stok.") : "")
             : "Catat pesanan yang masuk di luar toko (mis. lewat WhatsApp). Pesanan tersimpan seperti pesanan biasa: masuk Kelola Pesanan, mengikuti alur status yang sama, dan ikut hitungan omzet di Laporan bila status bayarnya Sudah Bayar.") + "</p>" +
           kindHtml +
           '<div class="field"><label for="moName">Nama pembeli</label><input class="input" id="moName" type="text" placeholder="Nama pembeli" value="' + esc(initName) + '" /></div>' +
@@ -3762,9 +3877,12 @@
             ongkir: $("moOngkir") ? $("moOngkir").value : String(initOngkir)
           });
         }
-        function formProducts() { return S.products.filter(function (p) { return kind === "thrifting" ? !!p.fisik : !p.fisik; }); }
+        function formProducts() {
+          if (kind === "campuran") return S.products.slice();
+          return S.products.filter(function (p) { return kind === "thrifting" ? !!p.fisik : !p.fisik; });
+        }
         function itemsSubtotal() { return items.reduce(function (s, it) { return s + (Number(it.price) || 0) * (Number(it.qty) || 1); }, 0); }
-        function curOngkir() { return kind === "thrifting" ? Math.max(0, Number(($("moOngkir") || {}).value) || 0) : 0; }
+        function curOngkir() { return kind !== "jasa" ? Math.max(0, Number(($("moOngkir") || {}).value) || 0) : 0; }
         function updateTotals() {
           var sub = itemsSubtotal(), ong = curOngkir();
           $("moSubtotal").textContent = rp(sub);
@@ -3772,14 +3890,14 @@
           $("moGrand").textContent = rp(sub + ong);
         }
         function syncShipBlock() {
-          $("moShipBlock").style.display = kind === "thrifting" ? "" : "none";
-          $("moOngkirTotalRow").style.display = kind === "thrifting" ? "" : "none";
+          $("moShipBlock").style.display = kind !== "jasa" ? "" : "none";
+          $("moOngkirTotalRow").style.display = kind !== "jasa" ? "" : "none";
         }
         function renderItems() {
           var prods = formProducts();
           $("moItems").innerHTML = items.map(function (it, i) {
             var opts = '<option value="">— Tulis nama manual —</option>' + prods.map(function (p) {
-              return '<option value="' + esc(p.id) + '"' + (String(it.pid) === String(p.id) ? " selected" : "") + ">" + esc(p.name) + (p.price > 0 ? " — " + rp(p.price) : " — Tanya Harga") + (kind === "thrifting" ? " (stok " + p.stock + ")" : "") + "</option>";
+              return '<option value="' + esc(p.id) + '"' + (String(it.pid) === String(p.id) ? " selected" : "") + ">" + esc(p.name) + (p.price > 0 ? " — " + rp(p.price) : " — Tanya Harga") + (p.fisik ? " (stok " + p.stock + ")" : "") + "</option>";
             }).join("");
             return '<div class="mi-row" data-mi="' + i + '">' +
               '<div class="field"><label>Pilih dari katalog</label><select class="input" data-f="pid">' + opts + "</select></div>" +
@@ -3845,6 +3963,10 @@
             /* Data Undangan item ini ikut dibawa apa adanya — mengedit isi
                pesanan tidak boleh menghapus data undangan pembeli. */
             if (items[i].inv_form) ci.inv_form = items[i].inv_form;
+            /* Kategori & status proses per item juga ikut dibawa — mengedit
+               isi pesanan tidak boleh menghapusnya. */
+            if (items[i].cat) ci.cat = items[i].cat;
+            if (items[i].pstatus) ci.pstatus = items[i].pstatus;
             cleanItems.push(ci);
           }
           if (!cleanItems.length) { toast("Tambahkan minimal satu item.", "err"); return; }
@@ -3899,15 +4021,16 @@
           ap.hp = phone;
           o2.addrParts = ap;
           o2.items = cleanItems; o2.ongkir = ong; o2.total = total; o2.subtotal = sub;
-          if (o2.kind === "thrifting") o2.shipName = $("moCourier").value;
+          var newKinds = orderKinds(o2);
+          if (newKinds.thrifting) o2.shipName = $("moCourier").value;
           o2.payment = $("moPayMethod").value;
           o2.payStatus = $("moPayStatus").value;
           o2.note = $("moNote").value.trim();
           var jobs2 = [saveOrder(o2)];
-          if (o2.kind === "thrifting" && !o2.stockRestored) {
+          if (newKinds.thrifting && !o2.stockRestored) {
             var touched2 = {};
-            oldItems.forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); touched2[p.id] = p; } });
-            cleanItems.forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p) { p.stock = Math.max(0, (Number(p.stock) || 0) - it.qty); touched2[p.id] = p; } });
+            oldItems.forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p && p.fisik) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); touched2[p.id] = p; } });
+            cleanItems.forEach(function (it) { var p = it.pid ? prodById(it.pid) : null; if (p && p.fisik) { p.stock = Math.max(0, (Number(p.stock) || 0) - it.qty); touched2[p.id] = p; } });
             Object.keys(touched2).forEach(function (k) { jobs2.push(saveProductRow(touched2[k])); });
           }
           Promise.all(jobs2).then(function () {
@@ -3990,7 +4113,8 @@
           var waTotal = waItems.reduce(function (sum, it) {
             return sum + (Number(it.price) || 0) * (Number(it.qty) || 1);
           }, 0);
-          h += '<div class="wa-deliv-items"><div class="wd-title">Jasa yang dipesan:</div><ul>' +
+          h += '<div class="wa-deliv-items"><div class="wd-title">Jasa yang dipesan:</div>' +
+            '<p style="margin:0 0 7px;font-size:13.5px;color:var(--ink-2)">Dipesan oleh <b>' + esc(o.name || "Pembeli") + "</b></p><ul>" +
             waItems.map(function (it) {
               var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
               return '<li><span class="wd-name">' + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + '</span><span class="wd-price">' + line + "</span></li>";
