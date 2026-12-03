@@ -629,7 +629,7 @@
         <!-- ===== ORDERS ===== -->
         <section id="view-orders" class="hidden">
           <h2 class="view-title">Kelola Pesanan</h2>
-          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan, tab <b>Selesai</b> hanya berisi pesanan yang sudah Selesai, dan tab <b>Pembatalan</b> berisi pesanan yang Dibatalkan beserta alasan pembatalannya. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund. Pesanan yang dihapus tidak hilang permanen — pindah ke tab <b>Arsip</b>.</p>
+          <p class="view-sub">Pesanan terbaru tampil paling atas. Tab <b>Aktif</b> berisi pesanan yang masih berjalan, tab <b>Selesai</b> hanya berisi pesanan yang sudah Selesai (status pesanan naik otomatis jadi Selesai begitu semua barang di dalamnya ditandai selesai — sama seperti yang dilihat pembeli), dan tab <b>Pembatalan</b> berisi pesanan yang Dibatalkan beserta alasan pembatalannya. Tiap halaman menampilkan 20 pesanan. Ketuk “Detail &amp; Kelola” untuk memverifikasi pembayaran, mengubah status, dan mengurus refund. Pesanan yang dihapus tidak hilang permanen — pindah ke tab <b>Arsip</b>.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
             <button class="btn gold" type="button" id="addManualOrderBtn">+ Buat Pesanan Manual</button>
             <span style="font-size:12.5px;color:var(--ink-3)">Untuk pesanan yang masuk lewat WhatsApp — tercatat di sini seperti pesanan biasa dan ikut hitungan Laporan.</span>
@@ -718,6 +718,12 @@
             <h3>Produk Terlaris Bulan Ini</h3>
             <p class="p-sub">Dari pesanan Sudah Bayar pada bulan yang dipilih di atas.</p>
             <div id="repTopProducts"></div>
+          </div>
+
+          <div class="panel">
+            <h3>Pesanan Selesai Bulan Ini</h3>
+            <p class="p-sub">Semua pesanan pada bulan yang dipilih di atas yang sudah selesai — status pesanannya Selesai, atau semua barang di dalamnya sudah ditandai selesai (status pesanan naik otomatis mengikuti barangnya, sama seperti yang dilihat pembeli di tokonya).</p>
+            <div id="repDoneList"></div>
           </div>
 
           <h3 style="color:var(--navy);font-size:16.5px;margin:20px 0 4px">Hasil per Bulan</h3>
@@ -1686,6 +1692,12 @@
           }
         });
         S.orders = active;
+        /* Sinkronisasi selesai: pesanan yang semua barangnya sudah
+           berstatus Selesai (seperti yang dilihat pembeli) tapi status
+           pesanannya belum ikut naik, dinaikkan di sini dan disimpan ke
+           server — jadi tab Selesai & Laporan pemilik tidak lagi kosong
+           untuk pesanan yang sebenarnya sudah selesai. */
+        active.forEach(function (o) { syncOrderSelesai(o); });
         if (!first && newOnes.length) {
           newOnes.forEach(function (o) { toast("🔔 Pesanan baru masuk: " + (o.no || "") + " dari " + (o.name || "pembeli")); });
         }
@@ -1879,8 +1891,13 @@
         return '<span class="chip ' + cls + '">💳 ' + esc(ps) + "</span>";
       }
       function statusChip(o) {
-        var cls = o.status === "Selesai" ? "st st-final" : (o.status === "Dibatalkan" ? "st st-cancel" : "st");
-        return '<span class="chip ' + cls + '">' + esc(o.status) + "</span>";
+        /* Tampilkan status selesai EFEKTIF (lihat isOrderSelesai): bila
+           semua barang sudah selesai, chip membaca "Selesai" — sama
+           seperti yang dilihat pembeli — walau kolom status di server
+           belum sempat terbarui. */
+        var st = (typeof isOrderSelesai === "function" && isOrderSelesai(o)) ? "Selesai" : o.status;
+        var cls = st === "Selesai" ? "st st-final" : (st === "Dibatalkan" ? "st st-cancel" : "st");
+        return '<span class="chip ' + cls + '">' + esc(st) + "</span>";
       }
       function kindChip(o) {
         if (typeof isMixedOrder === "function" && isMixedOrder(o)) {
@@ -2066,7 +2083,61 @@
          tiap produknya di Riwayat toko pembeli. */
       var ITEM_PSTATUSES = ["Belum", "Diproses", "Selesai"];
       function itemPstatus(it) {
-        return (it && ITEM_PSTATUSES.indexOf(it.pstatus) >= 0) ? it.pstatus : "Belum";
+        if (!it) return "Belum";
+        if (ITEM_PSTATUSES.indexOf(it.pstatus) >= 0) return it.pstatus;
+        /* Cadangan: status yang ditulis toko pembeli / jalur lain bisa hanya
+           ada di istatus — baca dari sana juga supaya tidak terbaca "Belum"
+           padahal barangnya sudah selesai. */
+        if (ITEM_PSTATUSES.indexOf(it.istatus) >= 0) return it.istatus;
+        return "Belum";
+      }
+      /* ================= SINKRON STATUS SELESAI =================
+         Satu definisi "selesai" untuk semua tempat (tab Pesanan, chip
+         status, Dashboard, Laporan): pesanan dihitung Selesai bila status
+         pesanannya "Selesai" ATAU semua barang di dalamnya sudah
+         berstatus proses "Selesai". Dulu dua-duanya berjalan sendiri —
+         barang bisa tampil Selesai di toko pembeli sementara pesanan di
+         pemilik tetap Aktif dan Laporan menghitung 0 selesai. Sekarang
+         begitu semua barang selesai, status pesanan ikut dinaikkan jadi
+         "Selesai" dan disimpan ke server (syncOrderSelesai), jadi
+         pemilik dan pembeli selalu melihat hal yang sama. */
+      function allItemsSelesai(o) {
+        var items = (o && o.items) || [];
+        if (!items.length) return false;
+        for (var i = 0; i < items.length; i++) { if (itemPstatus(items[i]) !== "Selesai") return false; }
+        return true;
+      }
+      function isOrderSelesai(o) {
+        if (!o || o.status === "Dibatalkan") return false;
+        return o.status === "Selesai" || allItemsSelesai(o);
+      }
+      /* Update TERTARGET hanya kolom status pesanan — pola yang sama
+         dengan saveOrderItemsOnly, supaya kolom lain tidak tertimpa
+         salinan lama di memori. */
+      function saveOrderStatusOnly(o) {
+        return sb.from("store_orders").update({ status: o.status }).eq("id", o._dbid || o.id).then(function (res) {
+          if (res.error) throw res.error;
+          return res;
+        });
+      }
+      /* Naikkan status pesanan jadi "Selesai" bila semua barangnya sudah
+         selesai. Mengembalikan janji yang terisi true bila status memang
+         dinaikkan; kegagalan simpan mengembalikan status di memori dan
+         terisi false (bukan gagal total) — sinkronisasi dicoba lagi saat
+         data berikutnya dimuat. Tanda percobaan disimpan per gabungan
+         status barang, supaya polling tidak menulis berulang-ulang. */
+      function syncOrderSelesai(o) {
+        if (!o || o.status === "Selesai" || !isOrderSelesai(o)) return Promise.resolve(false);
+        var sig = (o.items || []).map(function (it) { return itemPstatus(it); }).join("|");
+        if (o._selesaiSyncSig === sig) return Promise.resolve(false);
+        o._selesaiSyncSig = sig;
+        var prev = o.status;
+        o.status = "Selesai";
+        if (!sb) return Promise.resolve(true);
+        return saveOrderStatusOnly(o).then(function () { return true; }).catch(function () {
+          o.status = prev;
+          return false;
+        });
       }
       function pstatusChipHtml(it) {
         var ps = itemPstatus(it);
@@ -2447,13 +2518,16 @@
           });
         });
       }
-      /* Tab pesanan: Aktif = masih berjalan, Selesai = hanya status Selesai,
-         Pembatalan = hanya status Dibatalkan. isOrderFinal tetap berarti
-         status final (Selesai/Dibatalkan) untuk penguncian status. */
+      /* Tab pesanan: Aktif = masih berjalan, Selesai = pesanan selesai
+         (status Selesai ATAU semua barangnya selesai — definisi yang sama
+         dengan isOrderSelesai, supaya tab ini sinkron dengan yang dilihat
+         pembeli), Pembatalan = hanya status Dibatalkan. isOrderFinal
+         tetap berarti status final (Selesai/Dibatalkan) untuk penguncian
+         status. */
       function isOrderFinal(o) { return o.status === "Selesai" || o.status === "Dibatalkan"; }
       function orderTabOf(o) {
         if (o.status === "Dibatalkan") return "pembatalan";
-        if (o.status === "Selesai") return "selesai";
+        if (isOrderSelesai(o)) return "selesai";
         return "aktif";
       }
       function filteredOrders() {
@@ -2467,6 +2541,7 @@
           if (stage === "menunggu") { if (o.payStatus !== "Menunggu Verifikasi") return false; }
           else if (stage === "refund") { if (o.refundReq !== "Diminta") return false; }
           else if (stage === "lewat") { if (!isOverdue(o)) return false; }
+          else if (stage === "Selesai") { if (!isOrderSelesai(o)) return false; }
           else if (stage !== "semua") { if (o.status !== stage) return false; }
           if (q) {
             var hay = ((o.no || "") + " " + (o.name || "") + " " + ((o.addrParts && o.addrParts.hp) || "") + " " + (o.cancelReason || "")).toLowerCase();
@@ -2605,7 +2680,7 @@
           if (S.orderTab === "pembatalan") {
             $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan dibatalkan</b>Pesanan yang dibatalkan pembeli akan tampil di sini beserta alasan pembatalannya.</div>';
           } else if (S.orderTab === "selesai") {
-            $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan selesai</b>Pesanan yang sudah Selesai akan tampil di sini. Pesanan yang Dibatalkan ada di tab Pembatalan.</div>';
+            $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan selesai</b>Pesanan yang sudah Selesai akan tampil di sini — termasuk yang semua barangnya sudah ditandai selesai, karena status pesanannya naik otomatis mengikuti barangnya. Pesanan yang Dibatalkan ada di tab Pembatalan.</div>';
           } else {
             $("ordersList").innerHTML = '<div class="empty-box"><b>Tidak ada pesanan aktif di filter ini</b>Pesanan baru dari toko pembeli akan muncul di sini otomatis.</div>';
           }
@@ -3295,6 +3370,11 @@
            "Menunggu Pembayaran" untuk follow-up — bukan pemasukan.
          - Pesanan Dibatalkan, sudah Dikembalikan, atau lewat batas bayar 1×24 jam tanpa
            membayar TIDAK masuk pembukuan sama sekali.
+         - "Pesanan Selesai" memakai definisi isOrderSelesai yang sama dengan tab
+           Pesanan & toko pembeli (status Selesai, atau semua barangnya selesai) dan
+           punya daftarnya sendiri di Laporan — dulu hitungan selesai di sini hanya
+           membaca kolom status pesanan, jadi pesanan yang barangnya sudah selesai
+           semua tidak terhitung dan pemilik & pembeli tidak sinkron.
          - Unduhan selalu per 1 bulan penuh; tab Hari/Minggu/Bulan hanya mengubah tampilan. */
       var MONTH_NAMES = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
       function monthKeyOf(ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
@@ -3315,15 +3395,22 @@
         return Object.keys(set).sort().reverse();
       }
       function monthOrders(key) {
-        var paid = [], pending = [], selesai = 0;
+        var paid = [], pending = [], done = [];
         S.orders.forEach(function (o) {
           if (monthKeyOf(o.created || Date.now()) !== key) return;
-          if (isPaidOrder(o)) { paid.push(o); if (o.status === "Selesai") selesai++; }
+          /* Selesai memakai definisi yang sama dengan tab Pesanan dan
+             toko pembeli (isOrderSelesai) — termasuk pesanan yang semua
+             barangnya selesai walau statusnya belum sempat naik, dan
+             termasuk yang belum lunas (status bayarnya tetap ditampilkan
+             apa adanya di daftar Pesanan Selesai). */
+          if (isOrderSelesai(o)) done.push(o);
+          if (isPaidOrder(o)) paid.push(o);
           else if (isPendingOrder(o)) pending.push(o);
         });
         paid.sort(function (a, b) { return (a.created || 0) - (b.created || 0); });
         pending.sort(function (a, b) { return (a.created || 0) - (b.created || 0); });
-        return { paid: paid, pending: pending, selesai: selesai };
+        done.sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
+        return { paid: paid, pending: pending, done: done, selesai: done.length };
       }
       function sumTotal(list) { return list.reduce(function (s, o) { return s + (Number(o.total) || 0); }, 0); }
       function rpShort(n) {
@@ -3422,10 +3509,25 @@
         var elapsed = (now.getFullYear() === y && now.getMonth() === m) ? now.getDate() : daysInMonth;
         var avg = elapsed > 0 ? Math.round(omzet / elapsed) : 0;
         var pendingTotal = sumTotal(mo.pending);
+        var doneTotal = sumTotal(mo.done);
         $("repStats").innerHTML =
           '<div class="stat"><div class="s-label">Omzet ' + esc(monthLabel(key)) + '</div><div class="s-value">' + esc(rp(omzet)) + '</div><div class="s-note">dari ' + mo.paid.length + ' pesanan Sudah Bayar</div></div>' +
+          '<div class="stat"><div class="s-label">Pesanan Selesai</div><div class="s-value">' + mo.done.length + '</div><div class="s-note">senilai ' + esc(rp(doneTotal)) + ' — sama seperti yang dilihat pembeli sebagai selesai</div></div>' +
           '<div class="stat"><div class="s-label">Rata-rata Omzet / Hari</div><div class="s-value">' + esc(rp(avg)) + '</div><div class="s-note">dihitung dari ' + elapsed + ' hari berjalan bulan ini</div></div>' +
           '<div class="stat"><div class="s-label">Menunggu Pembayaran</div><div class="s-value">' + mo.pending.length + '</div><div class="s-note">' + esc(rp(pendingTotal)) + ' belum masuk omzet — follow-up pembelinya</div></div>';
+
+        /* Daftar Pesanan Selesai bulan terpilih — laporan penyelesaian
+           yang berdiri sendiri, memakai definisi selesai yang sama
+           dengan tab Pesanan dan toko pembeli. */
+        var doneEl = $("repDoneList");
+        if (doneEl) {
+          doneEl.innerHTML = mo.done.length ? mo.done.map(function (o) {
+            var itemsTxt = (o.items || []).map(function (it) { return (it.name || "Item") + " ×" + (Number(it.qty) || 1); }).join(", ");
+            return '<div class="top-prod-row"><div class="tp-main"><div class="tp-name">' + esc(o.no || "-") + ' — ' + esc(o.name || "Pembeli") + '</div>' +
+              '<div class="tp-sub">' + esc(fmtDateTime(o.created)) + (itemsTxt ? " · " + esc(itemsTxt) : "") + " · " + esc(o.payStatus || "") + '</div></div>' +
+              '<div class="tp-rev">' + esc(rp(o.total)) + "</div></div>";
+          }).join("") : '<p style="margin:6px 0;color:var(--ink-2)">Belum ada pesanan yang selesai di bulan ini. Pesanan masuk daftar ini begitu statusnya Selesai — termasuk otomatis saat semua barang di dalamnya sudah ditandai selesai.</p>';
+        }
 
         var ser = reportSeries(key);
         $("repChart").innerHTML = barChartSVG(ser.data, ser.showValues);
@@ -3471,12 +3573,14 @@
           return {
             tanggal: pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear(),
             no: o.no || "", pembeli: o.name || "", jenis: isMixedOrder(o) ? "Jasa Online + Thrifting (1 Paket)" : (orderKinds(o).thrifting ? "Thrifting" : "Jasa Online"),
-            item: itemsText(o), status: o.status || "", bayar: o.payStatus || "",
+            /* Status di file laporan memakai status selesai EFEKTIF —
+               sama dengan yang tampil di aplikasi pemilik & pembeli. */
+            item: itemsText(o), status: isOrderSelesai(o) ? "Selesai" : (o.status || ""), bayar: o.payStatus || "",
             subtotal: Number(o.subtotal) || Math.max(0, (Number(o.total) || 0) - (Number(o.ongkir) || 0)),
             ongkir: Number(o.ongkir) || 0, total: Number(o.total) || 0
           };
         }
-        return { paid: mo.paid.map(rowOf), pending: mo.pending.map(rowOf), omzet: sumTotal(mo.paid), pendingTotal: sumTotal(mo.pending), selesai: mo.selesai };
+        return { paid: mo.paid.map(rowOf), pending: mo.pending.map(rowOf), done: mo.done.map(rowOf), omzet: sumTotal(mo.paid), pendingTotal: sumTotal(mo.pending), doneTotal: sumTotal(mo.done), selesai: mo.selesai };
       }
       function downloadBlob(content, filename, mime) {
         /* Mengembalikan true hanya bila unduhan benar-benar terpicu. Bila gagal
@@ -3508,6 +3612,11 @@
         L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
         r.paid.forEach(function (x) { L.push([x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total].map(csvCell).join(",")); });
         L.push(["", "", "", "", "", "", "", "", csvCell("TOTAL OMZET"), r.omzet].join(","));
+        L.push("");
+        L.push(csvCell("PESANAN SELESAI (status pesanan Selesai / semua barang di dalamnya selesai)"));
+        L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
+        r.done.forEach(function (x) { L.push([x.tanggal, x.no, x.pembeli, x.jenis, x.item, x.status, x.bayar, x.subtotal, x.ongkir, x.total].map(csvCell).join(",")); });
+        L.push(["", "", "", "", "", "", "", "", csvCell("TOTAL SELESAI"), r.doneTotal].join(","));
         L.push("");
         L.push(csvCell("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)"));
         L.push(["Tanggal", "No Pesanan", "Pembeli", "Jenis", "Item", "Status", "Status Bayar", "Subtotal", "Ongkir", "Total"].map(csvCell).join(","));
@@ -3632,6 +3741,8 @@
           merges.push("H" + tn + ":I" + tn);
         }
         addTable("PESANAN LUNAS (masuk omzet)", r.paid, "TOTAL OMZET", r.omzet, "Belum ada pesanan lunas di bulan ini.");
+        rows.push(null);
+        addTable("PESANAN SELESAI (status pesanan Selesai / semua barang di dalamnya selesai)", r.done, "TOTAL SELESAI", r.doneTotal, "Belum ada pesanan selesai di bulan ini.");
         rows.push(null);
         addTable("MENUNGGU PEMBAYARAN (bukan pemasukan — untuk follow-up pembeli)", r.pending, "TOTAL MENUNGGU", r.pendingTotal, "Tidak ada pesanan menunggu pembayaran di bulan ini.");
         var sheetName = monthLabel(key).replace(/[\[\]:*?\/\\]/g, "").slice(0, 31) || "Laporan";
@@ -3784,7 +3895,12 @@
         it.pstatus = value;
         it.istatus = value;
         saveOrderItemsOnly(o).then(function () {
-          toast("Status proses “" + (it.name || "Item") + "” di " + (o.no || "pesanan ini") + " sekarang: " + value + ".", "ok");
+          /* Bila ini barang terakhir yang selesai, status pesanan ikut
+             naik jadi Selesai (tersimpan ke server) — pemilik dan
+             pembeli melihat penyelesaian yang sama. */
+          return syncOrderSelesai(o);
+        }).then(function (promoted) {
+          toast("Status proses “" + (it.name || "Item") + "” di " + (o.no || "pesanan ini") + " sekarang: " + value + "." + (promoted ? " Semua barang sudah selesai — pesanan ini otomatis berstatus Selesai dan masuk Laporan." : ""), "ok");
           rerenderOrderViews();
         }).catch(function (e) {
           it.pstatus = prev;
