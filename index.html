@@ -231,6 +231,20 @@
       .filter-row .field{margin:0;flex:1;min-width:170px}
       .order-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
       .order-card.is-new{border-color:var(--red);border-width:1.5px}
+      /* ---------- Kartu gabungan per pembeli (tab Pesanan) ----------
+         Semua pesanan milik satu pembeli (nomor HP sama) tampil dalam SATU
+         kartu gabungan. Di dalamnya tiap pesanan tetap kartu sendiri —
+         nomor, jenis, status, dan tombolnya masing-masing — hanya tampilan
+         daftarnya yang digabung; data pesanan di database tidak berubah. */
+      .order-group{background:#eef3f8;border:1.5px solid var(--navy-2);border-radius:var(--radius);box-shadow:var(--shadow);padding:13px 13px 3px;margin-bottom:14px}
+      .og-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 2px 11px}
+      .og-buyer{font-weight:800;font-size:16.5px;color:var(--navy)}
+      .og-buyer span{color:var(--ink-2);font-weight:500;font-size:13.5px}
+      .og-count{margin-left:auto;background:var(--navy);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 11px;white-space:nowrap}
+      .og-total{flex-basis:100%;font-size:13px;color:var(--ink-2)}
+      .og-total b{color:var(--navy)}
+      .order-group .order-card{box-shadow:none;margin-bottom:10px}
+      .order-group .order-card:last-child{margin-bottom:10px}
       .oc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
       .oc-no{font-weight:800;color:var(--navy);font-size:15.5px}
       .oc-time{margin-left:auto;font-size:12.5px;color:var(--ink-3)}
@@ -1952,7 +1966,7 @@
           return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + waTag + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
       }
-      function orderCardHtml(o, compact) {
+      function orderCardHtml(o, compact, grouped) {
         var isNew = !!S.unseen[o.id] && o.status !== "Dibatalkan";
         var items = (o.items || []).map(function (it) {
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
@@ -1970,7 +1984,7 @@
           '<div class="oc-top"><span class="oc-no">' + esc(o.no || "-") + "</span>" +
           (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + kindChip(o) +
           '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
-          '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>" +
+          (grouped ? "" : '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>") +
           '<ul class="oc-items">' + items + "</ul>" + totals +
           (o.status === "Dibatalkan" ? '<div class="oc-cancel"><b>Alasan pembatalan:</b> ' + esc(o.cancelReason || "Tidak ada alasan tertulis") + "</div>" : "") +
           '<div class="oc-chips">' + payChip(o.payStatus) + statusChip(o) + countdownChip(o) +
@@ -2334,7 +2348,56 @@
           list = filteredOrders();
         }
         var idx = list.indexOf(o);
-        S.orderPage = idx >= 0 ? Math.floor(idx / ORDERS_PER_PAGE) + 1 : 1;
+        if (idx < 0) { S.orderPage = 1; return; }
+        /* Halaman dihitung dari grup pembeli (satu grup tidak pernah
+           terpotong antar halaman), bukan dari posisi pesanan mentah. */
+        var pages = paginateOrderGroups(groupOrdersByBuyer(list));
+        for (var pi = 0; pi < pages.length; pi++) {
+          var hit = false;
+          pages[pi].forEach(function (g) { g.orders.forEach(function (x) { if (x === o) hit = true; }); });
+          if (hit) { S.orderPage = pi + 1; return; }
+        }
+        S.orderPage = 1;
+      }
+      /* ================= PENGELOMPOKAN PER PEMBELI (tab Pesanan) =================
+         Daftar Pesanan ditampilkan per pembeli: semua pesanan dengan nomor
+         HP yang sama (kunci yang sama seperti tab Pembeli, buyerKeyOf)
+         masuk SATU kartu gabungan. Ini murni penggabungan TAMPILAN —
+         tiap pesanan tetap baris & kartu sendiri di dalam grupnya, lengkap
+         dengan nomor pesanannya, chip jenisnya (Jasa Online / Thrifting),
+         chip status proses & status bayarnya, dan tombol Detail & Kelola /
+         Chat WA-nya masing-masing. Aturan pisah jasa vs thrifting di
+         database & alur pesanan tidak berubah sama sekali. */
+      function groupOrdersByBuyer(list) {
+        var groups = [], map = {};
+        list.forEach(function (o) {
+          var key = buyerKeyOf(o);
+          var g = map[key];
+          if (!g) { g = { key: key, name: o.name || "Pembeli", phone: buyerPhoneOf(o), orders: [] }; map[key] = g; groups.push(g); }
+          g.orders.push(o);
+          if (!g.phone) { var p = buyerPhoneOf(o); if (p) g.phone = p; }
+        });
+        return groups;
+      }
+      /* Bagi grup-grup pembeli menjadi halaman-halaman: satu grup tidak
+         pernah terpotong di tengah halaman; tiap halaman memuat grup utuh
+         sampai kira-kira ORDERS_PER_PAGE pesanan. */
+      function paginateOrderGroups(groups) {
+        var pages = [], cur = [], curCount = 0;
+        groups.forEach(function (g) {
+          if (cur.length && curCount + g.orders.length > ORDERS_PER_PAGE) { pages.push(cur); cur = []; curCount = 0; }
+          cur.push(g); curCount += g.orders.length;
+        });
+        if (cur.length || !pages.length) pages.push(cur);
+        return pages;
+      }
+      function buyerGroupHtml(g) {
+        var total = g.orders.reduce(function (s, o) { return s + (Number(o.total) || 0); }, 0);
+        var head = '<div class="og-head"><span class="og-buyer">' + esc(g.name) + (g.phone ? ' <span>· ' + esc(g.phone) + "</span>" : "") + "</span>" +
+          '<span class="og-count">' + g.orders.length + " pesanan</span>" +
+          (g.orders.length > 1 ? '<span class="og-total">Total semua pesanan pembeli ini: <b>' + rp(total) + "</b></span>" : "") + "</div>";
+        var inner = g.orders.map(function (o) { return orderCardHtml(o, false, true); }).join("");
+        return '<section class="order-group" aria-label="Pesanan dari ' + esc(g.name) + '">' + head + inner + "</section>";
       }
       function renderOrders() {
         updateOrderTabs();
@@ -2351,14 +2414,20 @@
           renderOrdersPager(0, 1, 0, 0);
           return;
         }
-        var totalPages = Math.max(1, Math.ceil(list.length / ORDERS_PER_PAGE));
+        var pages = paginateOrderGroups(groupOrdersByBuyer(list));
+        var totalPages = pages.length;
         if (S.orderPage > totalPages) S.orderPage = totalPages;
         if (S.orderPage < 1) S.orderPage = 1;
-        var start = (S.orderPage - 1) * ORDERS_PER_PAGE;
-        var pageItems = list.slice(start, start + ORDERS_PER_PAGE);
-        $("ordersList").innerHTML = pageItems.map(function (o) { return orderCardHtml(o, false); }).join("");
+        var start = 0, shown = 0;
+        pages.forEach(function (pg, i) {
+          var n = pg.reduce(function (s, g) { return s + g.orders.length; }, 0);
+          if (i < S.orderPage - 1) start += n;
+          if (i === S.orderPage - 1) shown = n;
+        });
+        var pageGroups = pages[S.orderPage - 1];
+        $("ordersList").innerHTML = pageGroups.map(function (g) { return buyerGroupHtml(g); }).join("");
         wireOrderCards($("ordersList"));
-        renderOrdersPager(list.length, totalPages, start, pageItems.length);
+        renderOrdersPager(list.length, totalPages, start, shown);
       }
 
       /* ================= AKSI PESANAN ================= */
