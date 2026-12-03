@@ -354,6 +354,26 @@
       .thread-head .th-name{font-weight:800;color:var(--navy);font-size:16px}
       .thread-head .th-topic{font-size:13.5px;color:var(--ink-2);margin-top:2px}
 
+      /* ---------- Konsinyasi ---------- */
+      .chip.kons-baru{background:var(--red-soft);color:var(--red)}
+      .chip.kons-dihubungi{background:var(--amber-soft);color:var(--amber)}
+      .chip.kons-diterima{background:var(--green-soft);color:var(--green)}
+      .chip.kons-ditolak{background:#eceff3;color:var(--ink-2)}
+      #konsFilterSeg{flex-wrap:wrap}
+      #konsFilterSeg button{flex:1 1 30%;font-size:13.5px;padding:9px 4px;white-space:normal;line-height:1.25}
+      .kons-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+      .kons-top{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+      .kons-main{flex:1;min-width:0}
+      .kons-name{font-weight:800;color:var(--navy);font-size:16px;overflow-wrap:anywhere}
+      .kons-meta{font-size:13.5px;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}
+      .kons-meta b{color:var(--ink)}
+      .kons-thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--line);flex:none;cursor:zoom-in;background:#eef2f6}
+      .kons-photo{width:100%;max-height:320px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;background:#fff;display:block}
+      .kons-status-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:13px}
+      .kons-status-row .field{margin:0;flex:1;min-width:170px}
+      .kons-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+      .kons-actions .btn{flex:1;min-width:130px}
+
       /* ---------- Settings ---------- */
       .rate-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#fbfcfe}
       .rate-card h4{margin:0 0 10px;color:var(--navy);font-size:15px}
@@ -515,6 +535,7 @@
           <button class="tab" data-view="laporan" type="button">Laporan</button>
           <button class="tab" data-view="products" type="button">Produk</button>
           <button class="tab" data-view="chat" type="button">Live Chat<span class="bdg hidden" id="bdgChat">0</span></button>
+          <button class="tab" data-view="konsinyasi" type="button">Konsinyasi<span class="bdg hidden" id="bdgKonsinyasi">0</span></button>
           <button class="tab" data-view="arsip" type="button">Arsip<span class="bdg hidden" id="bdgArsip">0</span></button>
           <button class="tab" data-view="settings" type="button">Pengaturan</button>
         </div>
@@ -729,6 +750,22 @@
           </div>
         </section>
 
+        <!-- ===== KONSINYASI ===== -->
+        <section id="view-konsinyasi" class="hidden">
+          <h2 class="view-title">Konsinyasi — Titip Produk</h2>
+          <p class="view-sub">Daftar pendaftar kerja sama titip produk yang masuk lewat Live Chat toko (perihal “Pendaftaran Konsinyasi — titip produk di TTG”). Pendaftaran baru muncul di sini otomatis — dan tetap ada juga di Live Chat. Ketuk satu pendaftar untuk melihat detail lengkap, foto barang, dan mengubah statusnya.</p>
+          <div class="seg" id="konsFilterSeg" role="tablist" aria-label="Filter status konsinyasi">
+            <button type="button" data-kfilter="semua" class="active">Semua</button>
+            <button type="button" data-kfilter="Baru">Baru</button>
+            <button type="button" data-kfilter="Dihubungi">Dihubungi</button>
+            <button type="button" data-kfilter="Diterima">Diterima</button>
+            <button type="button" data-kfilter="Ditolak">Ditolak</button>
+          </div>
+          <p id="konsCountNote" style="font-size:13px;color:var(--ink-2);margin:0 0 12px">Memuat pendaftaran…</p>
+          <div id="konsList"></div>
+          <div id="konsDetail" class="hidden"></div>
+        </section>
+
         <!-- ===== ARSIP (Tahap 7) ===== -->
         <section id="view-arsip" class="hidden">
           <h2 class="view-title">Arsip</h2>
@@ -816,7 +853,8 @@
               <div id="ratesWrap"></div>
             </div>
 
-            <button class="btn primary block" type="submit" id="settingsSaveBtn" style="margin-bottom:18px">Simpan Semua Pengaturan</button>
+            <button class="btn primary block" type="submit" id="settingsSaveBtn" style="margin-bottom:10px">Simpan Semua Pengaturan</button>
+            <button class="btn block" type="button" id="settingsClearDraftBtn" style="margin-bottom:18px">Hapus Isian Form</button>
           </form>
 
           <div class="panel">
@@ -897,7 +935,9 @@
         pollTimer: null, cdTimer: null,
         /* Tahap 7 — Pembeli & Arsip */
         archivedOrders: [], archivedChats: [], openBuyerKey: null,
-        arsipTab: "pesanan", openArsipId: null, openArsipChatId: null, openArsipOrders: {}
+        arsipTab: "pesanan", openArsipId: null, openArsipChatId: null, openArsipOrders: {},
+        /* Konsinyasi — pendaftaran titip produk dari Live Chat */
+        konsStatus: {}, konsDetailCache: {}, konsFetching: {}, openKonsId: null, konsFilter: "semua", konsStatusRemoteJson: null
       };
 
       /* ================= POSISI TAMPILAN (menetap saat refresh) ================= */
@@ -919,6 +959,8 @@
             arsipTab: S.arsipTab || "pesanan",
             openArsipId: S.openArsipId || null,
             openArsipChatId: S.openArsipChatId || null,
+            openKonsId: S.openKonsId || null,
+            konsFilter: S.konsFilter || "semua",
             orderStage: (document.getElementById("orderStageFilter") ? document.getElementById("orderStageFilter").value : "semua"),
             prodCat: (document.getElementById("prodCatFilter") ? document.getElementById("prodCatFilter").value : "semua")
           };
@@ -934,6 +976,100 @@
           var parsed = JSON.parse(raw);
           return (parsed && typeof parsed === "object") ? parsed : null;
         } catch (e) { return null; }
+      }
+      /* ================= DRAF FORM (isian tersimpan saat refresh) =================
+         Semua isian form pemilik yang belum dikirim disimpan di perangkat ini
+         begitu diketik (kunci ttg_pemilik_formdraft_v1_*): buat pesanan manual,
+         edit isi pesanan, tambah/edit produk, pengaturan toko, nomor resi,
+         pembatalan, sandi file hasil, balasan chat, dan kolom pencarian.
+         Refresh atau menutup form TIDAK menghapus draf — draf hanya hilang
+         bila pemilik menghapusnya sendiri (tombol Hapus Draf / Hapus Isian
+         Form, atau mengosongkan kolomnya) atau bila formnya berhasil
+         disimpan/dikirim. Kata sandi akun pemilik TIDAK pernah disimpan.
+         Pilihan file (gambar/file hasil) tidak bisa disimpan peramban, jadi
+         yang dipulihkan adalah isian teks, pilihan, dan gambar produk yang
+         sudah terpilih (tersimpan sebagai data gambar). */
+      var FORM_DRAFT_PREFIX = "ttg_pemilik_formdraft_v1_";
+      function draftSave(key, data) {
+        try {
+          if (data == null) localStorage.removeItem(FORM_DRAFT_PREFIX + key);
+          else localStorage.setItem(FORM_DRAFT_PREFIX + key, JSON.stringify(data));
+        } catch (e) {}
+      }
+      function draftLoad(key) {
+        try {
+          var raw = localStorage.getItem(FORM_DRAFT_PREFIX + key);
+          if (!raw) return null;
+          var parsed = JSON.parse(raw);
+          return (parsed && typeof parsed === "object") ? parsed : null;
+        } catch (e) { return null; }
+      }
+      function draftClear(key) {
+        try { localStorage.removeItem(FORM_DRAFT_PREFIX + key); } catch (e) {}
+      }
+      /* ---------- Draf Pengaturan ---------- */
+      function collectSettingsDraft() {
+        var form = document.getElementById("settingsForm");
+        if (!form) return;
+        var fields = {};
+        ["setStoreName", "setStoreDesc", "setWa", "setMandiriNo", "setMandiriName", "setDana"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) fields[id] = el.value;
+        });
+        var rates = {}, rateNotes = {};
+        document.querySelectorAll("[data-rate]").forEach(function (inp) { rates[inp.getAttribute("data-rate") + ":" + inp.getAttribute("data-zone")] = inp.value; });
+        document.querySelectorAll("[data-ratenote]").forEach(function (inp) { rateNotes[inp.getAttribute("data-ratenote")] = inp.value; });
+        draftSave("settings", {
+          fields: fields, rates: rates, rateNotes: rateNotes,
+          pendingLogo: (typeof S.pendingLogo === "string" ? S.pendingLogo : ""),
+          pendingWelcome: (typeof S.pendingWelcome === "string" ? S.pendingWelcome : "")
+        });
+      }
+      function applySettingsDraft() {
+        var d = draftLoad("settings");
+        if (!d) return;
+        if (d.fields && typeof d.fields === "object") {
+          Object.keys(d.fields).forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && typeof d.fields[id] === "string") el.value = d.fields[id];
+          });
+        }
+        if (typeof d.pendingLogo === "string") {
+          S.pendingLogo = d.pendingLogo;
+          var lp = document.getElementById("setLogoPreview");
+          if (lp) lp.src = d.pendingLogo ? imgURL(d.pendingLogo) : "assets/img-a83f25c87bb7.webp";
+        }
+        if (typeof d.pendingWelcome === "string") S.pendingWelcome = d.pendingWelcome;
+        if (d.rates && typeof d.rates === "object") {
+          document.querySelectorAll("[data-rate]").forEach(function (inp) {
+            var k = inp.getAttribute("data-rate") + ":" + inp.getAttribute("data-zone");
+            if (typeof d.rates[k] === "string") inp.value = d.rates[k];
+          });
+        }
+        if (d.rateNotes && typeof d.rateNotes === "object") {
+          document.querySelectorAll("[data-ratenote]").forEach(function (inp) {
+            var k = inp.getAttribute("data-ratenote");
+            if (typeof d.rateNotes[k] === "string") inp.value = d.rateNotes[k];
+          });
+        }
+        if (typeof updateWelcomePreview === "function") updateWelcomePreview();
+      }
+      /* ---------- Draf kolom pencarian / filter ---------- */
+      function saveFiltersDraft() {
+        var d = {};
+        ["orderSearch", "prodSearch", "buyerSearch"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) d[id] = el.value;
+        });
+        draftSave("filters", d);
+      }
+      function restoreFiltersDraft() {
+        var d = draftLoad("filters");
+        if (!d) return;
+        ["orderSearch", "prodSearch", "buyerSearch"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && typeof d[id] === "string") el.value = d[id];
+        });
       }
       /* ---------- Catatan chat terbaca (tersimpan di perangkat DAN di akun) ----------
          threadSeen memetakan id utas -> jumlah pesan yang sudah dilihat pemilik.
@@ -1033,7 +1169,7 @@
          aman dipanggil sebelum aplikasi ditampilkan pertama kali. */
       function applyViewToDom() {
         var name = S.currentView || "dashboard";
-        ["dashboard", "orders", "pembeli", "laporan", "products", "chat", "arsip", "settings"].forEach(function (v) {
+        ["dashboard", "orders", "pembeli", "laporan", "products", "chat", "konsinyasi", "arsip", "settings"].forEach(function (v) {
           var sec = $("view-" + v);
           if (sec) sec.classList.toggle("hidden", v !== name);
         });
@@ -1063,6 +1199,15 @@
           if (bDetail) bDetail.classList.toggle("hidden", !hasBuyer);
           if (bList) bList.classList.toggle("hidden", hasBuyer);
           if (bNote) bNote.classList.toggle("hidden", hasBuyer);
+        }
+        if (name === "konsinyasi") {
+          var hasKons = !!S.openKonsId;
+          var kDetail = $("konsDetail"), kList = $("konsList");
+          var kNote = $("konsCountNote"), kSeg = $("konsFilterSeg");
+          if (kDetail) kDetail.classList.toggle("hidden", !hasKons);
+          if (kList) kList.classList.toggle("hidden", hasKons);
+          if (kNote) kNote.classList.toggle("hidden", hasKons);
+          if (kSeg) kSeg.classList.toggle("hidden", hasKons);
         }
         if (name === "arsip") {
           var hasArch = !!(S.openArsipId || S.openArsipChatId);
@@ -1100,7 +1245,9 @@
       function applySavedViewState() {
         var st = loadViewState();
         if (!st) return;
-        if (["dashboard", "orders", "pembeli", "laporan", "products", "chat", "arsip", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (["dashboard", "orders", "pembeli", "laporan", "products", "chat", "konsinyasi", "arsip", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (typeof st.openKonsId === "string" && st.openKonsId) S.openKonsId = st.openKonsId;
+        if (["semua", "Baru", "Dihubungi", "Diterima", "Ditolak"].indexOf(st.konsFilter) >= 0) S.konsFilter = st.konsFilter;
         if (typeof st.openBuyerKey === "string" && st.openBuyerKey) S.openBuyerKey = st.openBuyerKey;
         if (st.arsipTab === "pesanan" || st.arsipTab === "chat") S.arsipTab = st.arsipTab;
         if (typeof st.openArsipId === "string" && st.openArsipId) S.openArsipId = st.openArsipId;
@@ -1385,6 +1532,11 @@
            akun, bukan pada peramban) — inilah yang membuat status terbaca
            tetap hilang setelah muat ulang walau penyimpanan perangkat kosong. */
         mergeRemoteThreadSeen(user);
+        /* Status konsinyasi: muat dari perangkat, lalu gabung salinan dari
+           metadata akun — sama seperti catatan chat terbaca, supaya status
+           yang diubah pemilik tidak hilang saat refresh. */
+        loadKonsStatus();
+        mergeRemoteKonsStatus(user);
         /* 1) Putuskan & pasang posisi tersimpan ke DOM secara sinkron, SELAGI aplikasi
               masih tertahan layar penahan — belum ada frame aplikasi yang digambar. */
         applySavedViewState();
@@ -1433,6 +1585,7 @@
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.orderTab = "aktif"; S.orderPage = 1;
         S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
+        S.konsStatus = {}; S.konsDetailCache = {}; S.konsFetching = {}; S.openKonsId = null; S.konsStatusRemoteJson = null;
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         $("appView").classList.add("hidden");
@@ -1589,6 +1742,7 @@
             if (S.openThreadId) refreshOpenThread(false);
             else renderThreadList();
           }
+          if (S.currentView === "konsinyasi" && typeof renderKonsinyasi === "function") renderKonsinyasi();
         }).catch(function () {});
       }
       function startPolling() {
@@ -1634,6 +1788,7 @@
           if (S.openThreadId) { var box = $("chatMsgs"); if (box) box.scrollTop = box.scrollHeight; }
         }
         if (name === "pembeli") renderBuyers();
+        if (name === "konsinyasi") renderKonsinyasi();
         if (name === "arsip") renderArsip();
         if (name === "laporan") renderReport();
         if (name === "settings" && typeof updateInstallVisibility === "function") updateInstallVisibility();
@@ -1648,9 +1803,17 @@
         if (bdgA) { bdgA.textContent = archN; bdgA.classList.toggle("hidden", archN === 0); }
         $("bdgChat").textContent = S.unseenChat;
         $("bdgChat").classList.toggle("hidden", S.unseenChat === 0);
+        var bdgK = $("bdgKonsinyasi");
+        if (bdgK && typeof konsEntries === "function") {
+          var konsBaru = 0;
+          try { konsEntries().forEach(function (e) { if (konsStatusOf(e.id) === "Baru") konsBaru++; }); } catch (e) {}
+          bdgK.textContent = konsBaru;
+          bdgK.classList.toggle("hidden", konsBaru === 0);
+        }
       }
       function renderAll() {
         renderDashboard(); renderOrders(); renderReport(); renderProducts(); renderChat();
+        if (typeof renderKonsinyasi === "function") renderKonsinyasi();
         if (typeof renderBuyers === "function") renderBuyers();
         if (typeof renderArsip === "function") renderArsip();
         updateBadges();
@@ -2469,6 +2632,340 @@
         });
       }
 
+      /* ================= KONSINYASI (Titip Produk) =================
+         Pendaftaran konsinyasi masuk sebagai utas Live Chat dengan perihal
+         "Pendaftaran Konsinyasi — titip produk di TTG". Tab ini menyaring
+         utas-utas itu dari daftar Live Chat (S.threads) — pendaftaran baru
+         otomatis ikut muncul karena daftar utas dimuat ulang berkala —
+         ditambah utas konsinyasi yang sudah diakhiri dan tersimpan di
+         Arsip chat perangkat ini. Utas aslinya tetap tampil juga di Live
+         Chat seperti biasa; tab ini hanya tampilan khusus pendaftarnya.
+         Detail pendaftar (nomor WA, jenis barang, foto barang) dibaca dari
+         isi pesan pendaftaran di utasnya lewat RPC yang sama seperti
+         membuka obrolan, lalu disimpan di S.konsDetailCache.
+         Status pendaftar (Baru / Dihubungi / Diterima / Ditolak) disimpan
+         pemilik di perangkat ini DAN di metadata akun pemilik — pola yang
+         sama seperti catatan chat terbaca — jadi tidak hilang saat
+         refresh, dan ikut terbawa saat aplikasi dibuka dari konteks lain. */
+      var KONS_STATUSES = ["Baru", "Dihubungi", "Diterima", "Ditolak"];
+      var KONS_STATUS_KEY = "ttg_pemilik_konsinyasi_status_v1";
+      function isKonsThread(t) {
+        return !!t && String(t.topic || "").toLowerCase().indexOf("konsinyasi") >= 0;
+      }
+      function loadKonsStatus() {
+        S.konsStatus = {};
+        try {
+          var raw = localStorage.getItem(KONS_STATUS_KEY);
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) S.konsStatus = parsed;
+        } catch (e) {}
+      }
+      function saveKonsStatus() {
+        try { localStorage.setItem(KONS_STATUS_KEY, JSON.stringify(S.konsStatus || {})); } catch (e) {}
+        persistRemoteKonsStatus();
+      }
+      function persistRemoteKonsStatus() {
+        if (!sb || !S.user) return;
+        var json = JSON.stringify(S.konsStatus || {});
+        if (json === S.konsStatusRemoteJson) return;
+        S.konsStatusRemoteJson = json;
+        var data = {};
+        var meta = S.userMeta || {};
+        Object.keys(meta).forEach(function (k) { data[k] = meta[k]; });
+        data.konsinyasi_status = S.konsStatus || {};
+        try {
+          var p = sb.auth.updateUser({ data: data });
+          if (p && typeof p.then === "function") {
+            p.then(function (res) {
+              if (!res || res.error) { S.konsStatusRemoteJson = null; return; }
+              S.userMeta = data;
+            }).catch(function () { S.konsStatusRemoteJson = null; });
+          }
+        } catch (e) { S.konsStatusRemoteJson = null; }
+      }
+      function mergeRemoteKonsStatus(user) {
+        if (!user) return;
+        var meta = user.user_metadata || {};
+        var remote = meta.konsinyasi_status;
+        if (remote && typeof remote === "object" && !Array.isArray(remote)) {
+          /* Status yang sudah diubah di perangkat ini menang; salinan akun
+             hanya mengisi pendaftar yang belum punya status di sini. */
+          Object.keys(remote).forEach(function (id) {
+            if (S.konsStatus[id] == null && KONS_STATUSES.indexOf(remote[id]) >= 0) S.konsStatus[id] = remote[id];
+          });
+          S.konsStatusRemoteJson = JSON.stringify(remote);
+          try { localStorage.setItem(KONS_STATUS_KEY, JSON.stringify(S.konsStatus || {})); } catch (e) {}
+        }
+      }
+      function konsStatusOf(id) {
+        var s = S.konsStatus[String(id)];
+        return KONS_STATUSES.indexOf(s) >= 0 ? s : "Baru";
+      }
+      function setKonsStatus(id, status) {
+        if (KONS_STATUSES.indexOf(status) < 0) return;
+        S.konsStatus[String(id)] = status;
+        saveKonsStatus();
+        updateBadges();
+      }
+      function konsStatusChip(status) {
+        var cls = status === "Baru" ? "kons-baru" : (status === "Dihubungi" ? "kons-dihubungi" : (status === "Diterima" ? "kons-diterima" : "kons-ditolak"));
+        return '<span class="chip ' + cls + '">' + esc(status) + "</span>";
+      }
+      function konsStatusSelectHtml(id, cur) {
+        return '<select class="input" data-kons-status="' + esc(id) + '" aria-label="Status pendaftar">' +
+          KONS_STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === cur ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select>";
+      }
+      /* Baca detail pendaftaran dari pesan-pesan pendaftar di utasnya:
+         nomor WA dicari dari teks pesan (extractPhone), jenis barang dari
+         baris "Jenis Barang: …", foto dari lampiran gambar pertama. Teks
+         pendaftaran utuh disimpan juga (rawText) untuk ditampilkan di
+         detail, jadi tidak ada isi pendaftaran yang hilang walau format
+         pesannya berbeda dari dugaan. */
+      function parseKonsMessages(msgs) {
+        var out = { phone: "", itemType: "", photo: "", photoName: "", rawText: "", loaded: true };
+        var texts = [];
+        (msgs || []).forEach(function (m) {
+          if (!m) return;
+          if (m.from !== "owner" && m.text) texts.push(m.text);
+          if (!out.photo && m.fileData && m.fileIsImg) { out.photo = m.fileData; out.photoName = m.fileName || ""; }
+        });
+        out.rawText = texts.join("\n");
+        for (var i = 0; i < texts.length; i++) {
+          var ph = extractPhone(texts[i]);
+          if (ph) { out.phone = ph; break; }
+        }
+        var mm = out.rawText.match(/jenis\s*barang\s*[:\-]\s*([^\n]+)/i)
+          || out.rawText.match(/barang\s*(?:yang\s+dititipkan)?\s*[:\-]\s*([^\n]+)/i)
+          || out.rawText.match(/produk\s*[:\-]\s*([^\n]+)/i)
+          || out.rawText.match(/titip\s*(?:produk|barang)?\s*[:\-]\s*([^\n]+)/i);
+        if (mm) out.itemType = mm[1].trim();
+        return out;
+      }
+      function konsThreadDate(t) {
+        var ts = t.created_at ? Date.parse(t.created_at) : NaN;
+        if (isNaN(ts)) ts = t.last_at ? Date.parse(t.last_at) : NaN;
+        return isNaN(ts) ? 0 : ts;
+      }
+      function konsEntryFromThread(t) {
+        var id = String(t.id);
+        var c = S.konsDetailCache[id] || {};
+        return {
+          id: id, name: t.buyer_name || "Pendaftar", date: konsThreadDate(t), archived: false,
+          phone: c.phone || "", itemType: c.itemType || "", photo: c.photo || "", photoName: c.photoName || "",
+          rawText: c.rawText || "", loaded: !!c.loaded
+        };
+      }
+      function konsEntryFromArchived(c) {
+        var id = String(c.id);
+        if (!S.konsDetailCache[id]) {
+          S.konsDetailCache[id] = parseKonsMessages(c.messages || []);
+        }
+        var d = S.konsDetailCache[id];
+        var firstTs = (c.messages && c.messages.length) ? (Number(c.messages[0].ts) || 0) : 0;
+        if (!firstTs && c.archived_at) firstTs = Date.parse(c.archived_at) || 0;
+        return {
+          id: id, name: c.buyer_name || "Pendaftar", date: firstTs || 0, archived: true,
+          phone: d.phone || "", itemType: d.itemType || "", photo: d.photo || "", photoName: d.photoName || "",
+          rawText: d.rawText || "", loaded: true
+        };
+      }
+      function konsEntries() {
+        var entries = [], seen = {};
+        (S.threads || []).forEach(function (t) {
+          if (!isKonsThread(t)) return;
+          seen[String(t.id)] = 1;
+          entries.push(konsEntryFromThread(t));
+        });
+        (S.archivedChats || []).forEach(function (c) {
+          if (!isKonsThread(c) || seen[String(c.id)]) return;
+          entries.push(konsEntryFromArchived(c));
+        });
+        entries.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+        return entries;
+      }
+      /* Ambil isi pesan tiap utas konsinyasi yang detailnya belum dimuat —
+         satu kali per utas, hasilnya disimpan di cache. */
+      function ensureKonsDetails() {
+        if (!sb || !S.user) return;
+        (S.threads || []).forEach(function (t) {
+          if (!isKonsThread(t)) return;
+          var id = String(t.id);
+          if (S.konsDetailCache[id] || S.konsFetching[id]) return;
+          S.konsFetching[id] = 1;
+          sb.rpc("store_chat_owner_get_thread", { p_thread_id: t.id }).then(function (res) {
+            delete S.konsFetching[id];
+            if (res.error) {
+              S.konsDetailCache[id] = { phone: "", itemType: "", photo: "", photoName: "", rawText: "", loaded: true };
+            } else {
+              var d = res.data; if (Array.isArray(d)) d = d[0];
+              var msgs = (d && d.messages) ? d.messages.map(rowToThreadMsg) : [];
+              S.konsDetailCache[id] = parseKonsMessages(msgs);
+              if (d && d.thread && d.thread.created_at) {
+                var lt = threadById(id);
+                if (lt && !lt.created_at) lt.created_at = d.thread.created_at;
+              }
+            }
+            if (S.currentView === "konsinyasi") renderKonsinyasi();
+            updateBadges();
+          }).catch(function () { delete S.konsFetching[id]; });
+        });
+      }
+      function konsCardHtml(e) {
+        var status = konsStatusOf(e.id);
+        var wa = waDigitsOf(e.phone);
+        var waTxt = e.phone ? esc(e.phone) : (e.loaded ? "Tidak tercatat di pesan pendaftaran" : "Memuat…");
+        var jenisTxt = e.itemType ? esc(e.itemType) : (e.loaded ? "Tidak tertulis di pesan pendaftaran" : "Memuat…");
+        return '<div class="kons-card" data-kid="' + esc(e.id) + '">' +
+          '<div class="kons-top"><div class="kons-main">' +
+          '<div class="kons-name">' + esc(e.name) + "</div>" +
+          '<div class="kons-meta">📱 WhatsApp: <b>' + waTxt + "</b></div>" +
+          '<div class="kons-meta">🧺 Jenis barang: <b>' + jenisTxt + "</b></div>" +
+          '<div class="kons-meta">🗓️ Mendaftar: <b>' + (e.date ? esc(fmtDateTime(e.date)) : "–") + "</b></div>" +
+          (e.archived ? '<div style="margin-top:6px"><span class="chip archived">Obrolan sudah diarsipkan</span></div>' : "") +
+          "</div>" +
+          (e.photo ? '<img class="kons-thumb" src="' + esc(e.photo) + '" alt="Foto barang ' + esc(e.name) + '" loading="lazy" data-kons-photo="1" />' : "") +
+          konsStatusChip(status) +
+          "</div>" +
+          '<div class="kons-status-row"><div class="field"><label>Status pendaftar</label>' + konsStatusSelectHtml(e.id, status) + "</div></div>" +
+          '<div class="kons-actions"><button class="btn small primary" type="button" data-kact="detail">Lihat Detail</button>' +
+          (wa ? '<a class="btn small green" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '">Chat WA</a>' : "") +
+          "</div></div>";
+      }
+      function wireKonsCards(root) {
+        if (!root) return;
+        root.querySelectorAll(".kons-card[data-kid]").forEach(function (card) {
+          var id = card.getAttribute("data-kid");
+          var sel = card.querySelector("[data-kons-status]");
+          if (sel) sel.addEventListener("change", function () {
+            setKonsStatus(id, sel.value);
+            toast("Status " + (konsEntryName(id) || "pendaftar") + " sekarang: " + sel.value + " — tersimpan.", "ok");
+            renderKonsinyasi();
+          });
+          var det = card.querySelector('[data-kact="detail"]');
+          if (det) det.addEventListener("click", function () { openKonsDetail(id); });
+          var ph = card.querySelector("[data-kons-photo]");
+          if (ph) ph.addEventListener("click", function () { openViewer(ph.getAttribute("src")); });
+        });
+      }
+      function konsEntryName(id) {
+        var all = konsEntries();
+        for (var i = 0; i < all.length; i++) if (all[i].id === String(id)) return all[i].name;
+        return "";
+      }
+      function renderKonsinyasi() {
+        var listEl = $("konsList"), detailEl = $("konsDetail"), noteEl = $("konsCountNote");
+        if (!listEl) return;
+        document.querySelectorAll("#konsFilterSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-kfilter") === S.konsFilter);
+        });
+        if (S.openKonsId) { renderKonsDetail(); return; }
+        if (detailEl) { detailEl.classList.add("hidden"); detailEl.innerHTML = ""; }
+        listEl.classList.remove("hidden");
+        var seg = $("konsFilterSeg"); if (seg) seg.classList.remove("hidden");
+        if (noteEl) noteEl.classList.remove("hidden");
+        if (!S.booted) {
+          listEl.innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pendaftaran…</div>';
+          if (noteEl) noteEl.textContent = "Memuat pendaftaran…";
+          return;
+        }
+        ensureKonsDetails();
+        var all = konsEntries();
+        var baruN = all.filter(function (e) { return konsStatusOf(e.id) === "Baru"; }).length;
+        var shown = S.konsFilter === "semua" ? all : all.filter(function (e) { return konsStatusOf(e.id) === S.konsFilter; });
+        if (noteEl) {
+          noteEl.textContent = all.length
+            ? (all.length + " pendaftar konsinyasi" + (baruN ? " · " + baruN + " berstatus Baru" : "") + (S.konsFilter !== "semua" ? " · " + shown.length + " berstatus " + S.konsFilter : "") + " · terbaru di atas.")
+            : "";
+        }
+        if (!all.length) {
+          listEl.innerHTML = '<div class="empty-box"><b>Belum ada pendaftaran konsinyasi</b>Pendaftaran dari formulir “Daftar Kerja Sama” di toko pembeli akan muncul di sini otomatis — lengkap dengan nama, nomor WhatsApp, jenis barang, dan foto barangnya.</div>';
+          return;
+        }
+        if (!shown.length) {
+          listEl.innerHTML = '<div class="empty-box"><b>Tidak ada pendaftar berstatus ' + esc(S.konsFilter) + '</b>Coba status lain, atau pilih “Semua” untuk melihat semua pendaftar.</div>';
+          return;
+        }
+        listEl.innerHTML = shown.map(konsCardHtml).join("");
+        wireKonsCards(listEl);
+      }
+      function openKonsDetail(id) {
+        S.openKonsId = String(id);
+        saveViewState();
+        ensureKonsDetails();
+        renderKonsDetail();
+        window.scrollTo({ top: 0 });
+      }
+      function closeKonsDetail() {
+        S.openKonsId = null;
+        saveViewState();
+        renderKonsinyasi();
+        window.scrollTo({ top: 0 });
+      }
+      function renderKonsDetail() {
+        var listEl = $("konsList"), detailEl = $("konsDetail"), noteEl = $("konsCountNote");
+        if (!detailEl) return;
+        var all = konsEntries(), e = null;
+        for (var i = 0; i < all.length; i++) if (all[i].id === String(S.openKonsId)) { e = all[i]; break; }
+        if (!e) { S.openKonsId = null; saveViewState(); renderKonsinyasi(); return; }
+        if (listEl) listEl.classList.add("hidden");
+        if (noteEl) noteEl.classList.add("hidden");
+        var seg = $("konsFilterSeg"); if (seg) seg.classList.add("hidden");
+        detailEl.classList.remove("hidden");
+        var status = konsStatusOf(e.id);
+        var wa = waDigitsOf(e.phone);
+        var h = '<div style="margin-bottom:12px"><button class="btn small" type="button" id="konsBackBtn">‹ Kembali ke Daftar Konsinyasi</button></div>';
+        h += '<div class="kons-card"><div class="kons-top"><div class="kons-main">' +
+          '<div class="kons-name" style="font-size:18px">' + esc(e.name) + "</div>" +
+          '<div class="kons-meta">Pendaftar konsinyasi — titip produk di TTG</div>' +
+          (e.archived ? '<div style="margin-top:6px"><span class="chip archived">Obrolan sudah diarsipkan</span></div>' : "") +
+          "</div>" + konsStatusChip(status) + "</div>";
+        h += '<div class="detail-block" style="margin-top:14px"><h4>Data Pendaftar</h4>' +
+          "<p><b>Nama:</b> " + esc(e.name) + "</p>" +
+          "<p><b>Nomor WhatsApp:</b> " + (e.phone
+            ? '<a href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener" style="color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px">' + esc(e.phone) + '</a> <span style="color:var(--ink-3);font-size:12.5px">(ketuk untuk chat WhatsApp)</span>'
+            : (e.loaded ? "Tidak tercatat di pesan pendaftaran" : "Memuat…")) + "</p>" +
+          "<p><b>Jenis barang:</b> " + (e.itemType ? esc(e.itemType) : (e.loaded ? "Tidak tertulis di pesan pendaftaran" : "Memuat…")) + "</p>" +
+          "<p><b>Tanggal mendaftar:</b> " + (e.date ? esc(fmtDateTime(e.date)) : "–") + "</p></div>";
+        if (e.photo) {
+          h += '<div class="detail-block"><h4>Foto Barang</h4><img class="kons-photo" src="' + esc(e.photo) + '" alt="Foto barang dari ' + esc(e.name) + '" data-kons-photo="1" /><p style="font-size:12.5px;color:var(--ink-3);margin-top:7px">Ketuk foto untuk memperbesar.</p></div>';
+        }
+        if (e.rawText) {
+          h += '<div class="detail-block"><h4>Isi Pesan Pendaftaran</h4><p style="white-space:pre-line">' + esc(e.rawText) + "</p></div>";
+        }
+        h += '<div class="kons-status-row"><div class="field"><label for="konsDetailStatus">Status pendaftar</label>' + konsStatusSelectHtml(e.id, status).replace('data-kons-status=', 'id="konsDetailStatus" data-kons-status=') + '</div></div>' +
+          '<p style="font-size:12.5px;color:var(--ink-3);margin:7px 0 0">Status tersimpan otomatis begitu diganti — tidak hilang saat aplikasi dimuat ulang.</p>';
+        h += '<div class="kons-actions">' +
+          (wa ? '<a class="btn green" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '">Chat WA Pendaftar</a>' : "") +
+          '<button class="btn primary" type="button" id="konsOpenChatBtn">' + (e.archived ? "Lihat Obrolan di Arsip" : "Buka Obrolan Live Chat") + "</button></div>";
+        h += "</div>";
+        detailEl.innerHTML = h;
+        $("konsBackBtn").addEventListener("click", closeKonsDetail);
+        var sel = detailEl.querySelector("[data-kons-status]");
+        if (sel) sel.addEventListener("change", function () {
+          setKonsStatus(e.id, sel.value);
+          toast("Status " + e.name + " sekarang: " + sel.value + " — tersimpan.", "ok");
+          renderKonsDetail();
+        });
+        var ph = detailEl.querySelector("[data-kons-photo]");
+        if (ph) ph.addEventListener("click", function () { openViewer(ph.getAttribute("src")); });
+        $("konsOpenChatBtn").addEventListener("click", function () {
+          if (e.archived) {
+            S.openKonsId = null;
+            S.arsipTab = "chat";
+            saveViewState();
+            switchView("arsip");
+            openArsipChat(e.id);
+            return;
+          }
+          S.openKonsId = null;
+          saveViewState();
+          switchView("chat");
+          if (threadById(e.id)) openThread(e.id);
+          else { S.openThreadId = null; renderThreadList(); toast("Obrolan pendaftar ini sudah tidak ada di daftar Live Chat.", "err"); }
+        });
+      }
+
       /* ================= LAPORAN & PEMBUKUAN =================
          Aturan pembukuan (disepakati pemilik):
          - OMZET hanya dari pesanan "Sudah Bayar" dan tidak Dibatalkan — uang yang benar-benar masuk.
@@ -2912,30 +3409,46 @@
         });
       }
       function openResiDialog(o) {
+        var draftKey = "resi-" + o.id;
+        var formDraft = draftLoad(draftKey);
+        var initResi = (formDraft && typeof formDraft.resi === "string") ? formDraft.resi : (o.resi || "");
         openModal("<h3>Isi Nomor Resi</h3><p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> (" + esc(o.shipName || "kurir") + ") akan ditandai <b>Dikirim</b>. Nomor resi ini tampil ke pembeli.</p>" +
-          '<div class="field"><label for="resiInput">Nomor resi</label><input class="input" id="resiInput" type="text" placeholder="Contoh: JP1234567890" value="' + esc(o.resi || "") + '" /></div>' +
-          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn primary" id="mOk" type="button">Simpan Resi &amp; Tandai Dikirim</button></div>');
+          '<div class="field"><label for="resiInput">Nomor resi</label><input class="input" id="resiInput" type="text" placeholder="Contoh: JP1234567890" value="' + esc(initResi) + '" /></div>' +
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn ghost-danger" id="mClearDraft" type="button">Hapus Draf</button><button class="btn primary" id="mOk" type="button">Simpan Resi &amp; Tandai Dikirim</button></div>');
         $("mCancel").addEventListener("click", closeModal);
+        $("resiInput").addEventListener("input", function () { draftSave(draftKey, { resi: this.value }); });
+        var clearResiDraft = $("mClearDraft");
+        if (clearResiDraft) clearResiDraft.addEventListener("click", function () { draftClear(draftKey); closeModal(); toast("Draf nomor resi dihapus.", "ok"); });
         $("mOk").addEventListener("click", function () {
           var v = $("resiInput").value.trim();
           if (!v) { toast("Nomor resi wajib diisi dulu.", "err"); $("resiInput").focus(); return; }
           var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
           o.resi = v; o.status = "Dikirim";
-          saveOrder(o).then(function () { closeModal(); toast("Pesanan " + o.no + " ditandai Dikirim, resi " + v + ".", "ok"); rerenderOrderViews(); })
+          saveOrder(o).then(function () { draftClear(draftKey); closeModal(); toast("Pesanan " + o.no + " ditandai Dikirim, resi " + v + ".", "ok"); rerenderOrderViews(); })
             .catch(function () { closeModal(); rerenderOrderViews(); });
         });
         setTimeout(function () { var i = $("resiInput"); if (i) i.focus(); }, 60);
       }
       function openCancelDialog(o) {
         var reasons = ["Stok habis", "Jasa tidak bisa dikerjakan", "Lainnya"];
+        var draftKey = "cancel-" + o.id;
+        var formDraft = draftLoad(draftKey);
         openModal("<h3>Batalkan Pesanan " + esc(o.no) + "</h3><p class='m-sub'>Pilih alasan pembatalan. Pesanan berstatus final “Dibatalkan” dan tidak bisa diubah lagi." +
           (o.kind === "thrifting" ? " Stok barang thrifting di pesanan ini otomatis kembali." : "") + "</p>" +
           reasons.map(function (r, i) {
-            return '<label class="radio-row"><input type="radio" name="cancelReason" value="' + esc(r) + '"' + (i === 0 ? " checked" : "") + ' /><span class="r-txt"><b>' + esc(r) + "</b></span></label>";
+            return '<label class="radio-row"><input type="radio" name="cancelReason" value="' + esc(r) + '"' + ((formDraft && formDraft.reason === r) || (!formDraft && i === 0) ? " checked" : "") + ' /><span class="r-txt"><b>' + esc(r) + "</b></span></label>";
           }).join("") +
-          '<div class="field"><label for="cancelNote">Keterangan tambahan (opsional)</label><input class="input" id="cancelNote" type="text" placeholder="Tulis keterangan bila perlu…" /></div>' +
-          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Tidak Jadi</button><button class="btn danger" id="mOk" type="button">Ya, Batalkan Pesanan</button></div>');
+          '<div class="field"><label for="cancelNote">Keterangan tambahan (opsional)</label><input class="input" id="cancelNote" type="text" placeholder="Tulis keterangan bila perlu…" value="' + esc(formDraft && typeof formDraft.note === "string" ? formDraft.note : "") + '" /></div>' +
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Tidak Jadi</button><button class="btn ghost-danger" id="mClearDraft" type="button">Hapus Draf</button><button class="btn danger" id="mOk" type="button">Ya, Batalkan Pesanan</button></div>');
         $("mCancel").addEventListener("click", closeModal);
+        function persistCancelDraft() {
+          var selR = document.querySelector('input[name="cancelReason"]:checked');
+          draftSave(draftKey, { reason: selR ? selR.value : "", note: $("cancelNote") ? $("cancelNote").value : "" });
+        }
+        document.querySelectorAll('input[name="cancelReason"]').forEach(function (r) { r.addEventListener("change", persistCancelDraft); });
+        $("cancelNote").addEventListener("input", persistCancelDraft);
+        var clearCancelDraft = $("mClearDraft");
+        if (clearCancelDraft) clearCancelDraft.addEventListener("click", function () { draftClear(draftKey); closeModal(); toast("Draf pembatalan dihapus.", "ok"); });
         $("mOk").addEventListener("click", function () {
           var sel = document.querySelector('input[name="cancelReason"]:checked');
           var reason = sel ? sel.value : "Lainnya";
@@ -2952,7 +3465,7 @@
               if (p) { p.stock = (Number(p.stock) || 0) + (Number(it.qty) || 1); jobs.push(saveProductRow(p)); }
             });
           }
-          Promise.all(jobs).then(function () { closeModal(); toast("Pesanan " + o.no + " dibatalkan." + (o.kind === "thrifting" ? " Stok thrifting sudah dikembalikan." : ""), "ok"); rerenderOrderViews(); })
+          Promise.all(jobs).then(function () { draftClear(draftKey); closeModal(); toast("Pesanan " + o.no + " dibatalkan." + (o.kind === "thrifting" ? " Stok thrifting sudah dikembalikan." : ""), "ok"); rerenderOrderViews(); })
             .catch(function () { closeModal(); rerenderOrderViews(); });
         });
       }
@@ -3045,11 +3558,42 @@
         var curCourier = isEdit ? (existing.shipName || "") : "";
         if (curCourier && courierNames.indexOf(curCourier) < 0) courierNames = [curCourier].concat(courierNames);
 
+        /* Draf form pesanan: isian yang belum disimpan dipulihkan dari
+           perangkat — refresh tidak menghapusnya; draf hanya hilang bila
+           pemilik menghapusnya sendiri atau pesanannya berhasil disimpan. */
+        var draftKey = isEdit ? "order-edit-" + existing.id : "order-new";
+        var formDraft = draftLoad(draftKey);
+        var initName = isEdit ? (existing.name || "") : "";
+        var initPhone = isEdit ? (existing.phone || "") : "";
+        var initAddr = isEdit ? (existing.addr || "") : "";
+        var initNote = isEdit ? (existing.note || "") : "";
+        var initOngkir = isEdit ? (Number(existing.ongkir) || 0) : 0;
+        if (formDraft) {
+          if (!isEdit && (formDraft.kind === "jasa" || formDraft.kind === "thrifting")) kind = formDraft.kind;
+          if (Array.isArray(formDraft.items) && formDraft.items.length) {
+            items = formDraft.items.map(function (it) { return { pid: it && it.pid ? String(it.pid) : "", name: (it && it.name) || "", price: Number(it && it.price) || 0, qty: Number(it && it.qty) || 1, img: (it && it.img) || "", inv_form: (it && it.inv_form) || null }; });
+          }
+          if (typeof formDraft.name === "string") initName = formDraft.name;
+          if (typeof formDraft.phone === "string") initPhone = formDraft.phone;
+          if (typeof formDraft.addr === "string") initAddr = formDraft.addr;
+          if (typeof formDraft.note === "string") initNote = formDraft.note;
+          if (formDraft.payment) {
+            if (PAY_METHODS.indexOf(formDraft.payment) < 0) PAY_METHODS = [formDraft.payment].concat(PAY_METHODS);
+            curPayment = formDraft.payment;
+          }
+          if (formDraft.payStatus && PAY_STATUSES.indexOf(formDraft.payStatus) >= 0) curPayStatus = formDraft.payStatus;
+          if (typeof formDraft.courier === "string" && formDraft.courier) {
+            curCourier = formDraft.courier;
+            if (courierNames.indexOf(curCourier) < 0) courierNames = [curCourier].concat(courierNames);
+          }
+          if (formDraft.ongkir != null && formDraft.ongkir !== "") initOngkir = Math.max(0, Number(formDraft.ongkir) || 0);
+        }
+
         var kindHtml = isEdit
           ? '<div class="field"><label>Jenis pesanan</label><p style="margin:0">' + (kind === "thrifting" ? '<span class="chip kind-thrift">Thrifting</span>' : '<span class="chip kind-jasa">Jasa Online</span>') + ' <span style="font-size:12.5px;color:var(--ink-3)">— jenis pesanan tidak bisa diubah</span></p></div>'
           : '<div class="field"><label>Jenis pesanan</label><div class="seg" id="moKindSeg" style="margin-bottom:6px">' +
-            '<button type="button" data-mkind="jasa" class="active">Jasa Online</button>' +
-            '<button type="button" data-mkind="thrifting">Thrifting</button></div>' +
+            '<button type="button" data-mkind="jasa"' + (kind === "jasa" ? ' class="active"' : "") + '>Jasa Online</button>' +
+            '<button type="button" data-mkind="thrifting"' + (kind === "thrifting" ? ' class="active"' : "") + '>Thrifting</button></div>' +
             '<p class="hint">Jasa Online: Baru → Diproses → Selesai. Thrifting: Baru → Diproses → Dikirim → Selesai, pakai ongkir &amp; resi, stok barang berkurang.</p></div>';
 
         openModal(
@@ -3058,15 +3602,15 @@
             ? "Ubah isi pesanan ini — total harga dihitung ulang otomatis saat disimpan." + (kind === "thrifting" ? (existing.stockRestored ? " Pesanan ini stoknya sudah dikembalikan, jadi perubahan barang tidak mengubah stok." : " Perubahan barang thrifting otomatis menyesuaikan stok.") : "")
             : "Catat pesanan yang masuk di luar toko (mis. lewat WhatsApp). Pesanan tersimpan seperti pesanan biasa: masuk Kelola Pesanan, mengikuti alur status yang sama, dan ikut hitungan omzet di Laporan bila status bayarnya Sudah Bayar.") + "</p>" +
           kindHtml +
-          '<div class="field"><label for="moName">Nama pembeli</label><input class="input" id="moName" type="text" placeholder="Nama pembeli" value="' + esc(isEdit ? existing.name || "" : "") + '" /></div>' +
-          '<div class="field"><label for="moPhone">Nomor HP / WhatsApp pembeli</label><input class="input" id="moPhone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx" value="' + esc(isEdit ? existing.phone || "" : "") + '" /></div>' +
-          '<div class="field"><label for="moAddr">Alamat lengkap</label><textarea class="input" id="moAddr" style="min-height:64px" placeholder="Jalan, desa/kelurahan, kecamatan, kota/kabupaten, provinsi, kode pos">' + esc(isEdit ? existing.addr || "" : "") + "</textarea></div>" +
+          '<div class="field"><label for="moName">Nama pembeli</label><input class="input" id="moName" type="text" placeholder="Nama pembeli" value="' + esc(initName) + '" /></div>' +
+          '<div class="field"><label for="moPhone">Nomor HP / WhatsApp pembeli</label><input class="input" id="moPhone" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx" value="' + esc(initPhone) + '" /></div>' +
+          '<div class="field"><label for="moAddr">Alamat lengkap</label><textarea class="input" id="moAddr" style="min-height:64px" placeholder="Jalan, desa/kelurahan, kecamatan, kota/kabupaten, provinsi, kode pos">' + esc(initAddr) + "</textarea></div>" +
           '<div class="field"><label>Barang / jasa yang dipesan</label><div id="moItems"></div>' +
           '<button class="btn small" type="button" id="moAddItem">+ Tambah Item</button></div>' +
           '<div id="moShipBlock">' +
             '<div class="field"><label for="moCourier">Kurir</label><select class="input" id="moCourier"><option value="">— Pilih kurir —</option>' +
             courierNames.map(function (n) { return '<option value="' + esc(n) + '"' + (n === curCourier ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("") + "</select></div>" +
-            '<div class="field"><label for="moOngkir">Ongkir (Rp)</label><input class="input" id="moOngkir" type="number" min="0" step="500" inputmode="numeric" value="' + (isEdit ? (Number(existing.ongkir) || 0) : 0) + '" /></div>' +
+            '<div class="field"><label for="moOngkir">Ongkir (Rp)</label><input class="input" id="moOngkir" type="number" min="0" step="500" inputmode="numeric" value="' + initOngkir + '" /></div>' +
           "</div>" +
           '<div class="two-col">' +
             '<div class="field"><label for="moPayMethod">Metode pembayaran</label><select class="input" id="moPayMethod">' +
@@ -3074,14 +3618,28 @@
             '<div class="field"><label for="moPayStatus">Status pembayaran</label><select class="input" id="moPayStatus">' +
             PAY_STATUSES.map(function (m) { return '<option value="' + esc(m) + '"' + (m === curPayStatus ? " selected" : "") + ">" + esc(m) + "</option>"; }).join("") + "</select></div>" +
           "</div>" +
-          '<div class="field"><label for="moNote">Catatan (opsional)</label><input class="input" id="moNote" type="text" placeholder="Catatan untuk pesanan ini…" value="' + esc(isEdit ? existing.note || "" : "") + '" /></div>' +
+          '<div class="field"><label for="moNote">Catatan (opsional)</label><input class="input" id="moNote" type="text" placeholder="Catatan untuk pesanan ini…" value="' + esc(initNote) + '" /></div>' +
           '<div class="mo-totals"><div class="tr"><span>Subtotal</span><span id="moSubtotal">Rp0</span></div>' +
           '<div class="tr" id="moOngkirTotalRow"><span>Ongkir</span><span id="moOngkirVal">Rp0</span></div>' +
           '<div class="tr grand"><span>Total</span><span id="moGrand">Rp0</span></div></div>' +
           '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button>' +
+          '<button class="btn ghost-danger" id="mClearDraft" type="button">Hapus Draf</button>' +
           '<button class="btn primary" id="mOk" type="button">' + (isEdit ? "Simpan Perubahan" : "Buat Pesanan") + "</button></div>"
         );
 
+        function persistDraft() {
+          draftSave(draftKey, {
+            kind: kind, items: items,
+            name: $("moName") ? $("moName").value : initName,
+            phone: $("moPhone") ? $("moPhone").value : initPhone,
+            addr: $("moAddr") ? $("moAddr").value : initAddr,
+            note: $("moNote") ? $("moNote").value : initNote,
+            payment: $("moPayMethod") ? $("moPayMethod").value : curPayment,
+            payStatus: $("moPayStatus") ? $("moPayStatus").value : curPayStatus,
+            courier: $("moCourier") ? $("moCourier").value : curCourier,
+            ongkir: $("moOngkir") ? $("moOngkir").value : String(initOngkir)
+          });
+        }
         function formProducts() { return S.products.filter(function (p) { return kind === "thrifting" ? !!p.fisik : !p.fisik; }); }
         function itemsSubtotal() { return items.reduce(function (s, it) { return s + (Number(it.price) || 0) * (Number(it.qty) || 1); }, 0); }
         function curOngkir() { return kind === "thrifting" ? Math.max(0, Number(($("moOngkir") || {}).value) || 0) : 0; }
@@ -3119,13 +3677,13 @@
               var p = this.value ? prodById(this.value) : null;
               items[i].pid = this.value || "";
               if (p) { items[i].name = p.name; items[i].price = Number(p.price) || 0; items[i].img = p.img || ""; }
-              renderItems(); updateTotals();
+              renderItems(); updateTotals(); persistDraft();
             });
-            row.querySelector('[data-f="name"]').addEventListener("input", function () { items[i].name = this.value; });
-            row.querySelector('[data-f="qty"]').addEventListener("input", function () { items[i].qty = Math.max(1, parseInt(this.value, 10) || 1); updLine(); updateTotals(); });
-            row.querySelector('[data-f="price"]').addEventListener("input", function () { items[i].price = Math.max(0, Number(this.value) || 0); updLine(); updateTotals(); });
+            row.querySelector('[data-f="name"]').addEventListener("input", function () { items[i].name = this.value; persistDraft(); });
+            row.querySelector('[data-f="qty"]').addEventListener("input", function () { items[i].qty = Math.max(1, parseInt(this.value, 10) || 1); updLine(); updateTotals(); persistDraft(); });
+            row.querySelector('[data-f="price"]').addEventListener("input", function () { items[i].price = Math.max(0, Number(this.value) || 0); updLine(); updateTotals(); persistDraft(); });
             var del = row.querySelector("[data-mi-del]");
-            if (del) del.addEventListener("click", function () { items.splice(i, 1); renderItems(); updateTotals(); });
+            if (del) del.addEventListener("click", function () { items.splice(i, 1); renderItems(); updateTotals(); persistDraft(); });
           });
         }
         renderItems();
@@ -3140,12 +3698,16 @@
               kind = nk;
               document.querySelectorAll("#moKindSeg button").forEach(function (x) { x.classList.toggle("active", x === b); });
               items = [{ pid: "", name: "", price: 0, qty: 1, img: "" }];
-              renderItems(); syncShipBlock(); updateTotals();
+              renderItems(); syncShipBlock(); updateTotals(); persistDraft();
             });
           });
         }
-        $("moAddItem").addEventListener("click", function () { items.push({ pid: "", name: "", price: 0, qty: 1, img: "" }); renderItems(); updateTotals(); });
-        $("moOngkir").addEventListener("input", updateTotals);
+        $("moAddItem").addEventListener("click", function () { items.push({ pid: "", name: "", price: 0, qty: 1, img: "" }); renderItems(); updateTotals(); persistDraft(); });
+        $("moOngkir").addEventListener("input", function () { updateTotals(); persistDraft(); });
+        ["moName", "moPhone", "moAddr", "moNote"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("input", persistDraft); });
+        ["moPayMethod", "moPayStatus", "moCourier"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("change", persistDraft); });
+        var clearOrderDraft = $("mClearDraft");
+        if (clearOrderDraft) clearOrderDraft.addEventListener("click", function () { draftClear(draftKey); closeModal(); toast("Draf form pesanan dihapus.", "ok"); });
         $("mCancel").addEventListener("click", closeModal);
         $("mOk").addEventListener("click", function () {
           var name = $("moName").value.trim();
@@ -3195,6 +3757,7 @@
             Promise.all(jobs).then(function () {
               S.orders.unshift(o);
               S.knownOrderIds[o.id] = 1;
+              draftClear(draftKey);
               closeModal();
               toast("Pesanan manual " + o.no + " dibuat — masuk tab Aktif di Kelola Pesanan.", "ok");
               ensureOrderVisible(o);
@@ -3226,6 +3789,7 @@
             Object.keys(touched2).forEach(function (k) { jobs2.push(saveProductRow(touched2[k])); });
           }
           Promise.all(jobs2).then(function () {
+            draftClear(draftKey);
             closeModal();
             toast("Isi pesanan " + o2.no + " diperbarui — total sekarang " + rp(o2.total) + ".", "ok");
             rerenderOrderViews();
@@ -3333,17 +3897,21 @@
            Pengiriman via WhatsApp. Jasa lain lanjut ke dialog file hasil. */
         if (orderHasTokoOnline(o)) { openWaDeliveryDialog(o, isRevision); return; }
         var cur = o.delivery || {};
+        var draftKey = "delivery-" + o.id + (isRevision ? "-rev" : "");
+        var formDraft = draftLoad(draftKey);
+        var initPass = (formDraft && typeof formDraft.pass === "string" && formDraft.pass) ? formDraft.pass : (cur.password || "");
         openModal("<h3>" + (isRevision ? "Upload Hasil Revisi" : "Upload File Hasil") + "</h3>" +
           "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — " + (isRevision ? "file revisi ini menggantikan file hasil sebelumnya, lalu pesanan ditandai <b>Selesai</b>." : "file hasil dikunci sandi; pembeli hanya bisa mengunduh setelah memasukkan sandi ini dan pembayarannya terverifikasi.") + "</p>" +
           '<div class="field"><label for="delFile">File hasil (maks. 5 MB)</label><input class="input" id="delFile" type="file" />' +
           (cur.fileName ? '<p class="hint">File saat ini: <b>' + esc(cur.fileName) + "</b> — kosongkan bila tidak ingin mengganti file.</p>" : "") + "</div>" +
           '<div class="field"><label for="delPreview">Pratinjau hasil (gambar, opsional)</label><input class="input" id="delPreview" type="file" accept="image/*" /></div>' +
-          '<div class="field"><label for="delPass">Sandi unduh untuk pembeli</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="delPass" type="text" style="flex:1;min-width:150px" value="' + esc(cur.password || "") + '" placeholder="TOKO-XXXX" />' +
+          '<div class="field"><label for="delPass">Sandi unduh untuk pembeli</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" id="delPass" type="text" style="flex:1;min-width:150px" value="' + esc(initPass) + '" placeholder="TOKO-XXXX" />' +
           '<button class="btn small" type="button" id="delGen">Buat Kode Otomatis</button><button class="btn small" type="button" id="delCopy">Salin</button></div>' +
           '<p class="hint">Bagikan sandi ini ke pembeli (mis. lewat WhatsApp) setelah pembayaran terverifikasi.</p></div>' +
           '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn gold" id="mOk" type="button">' + (isRevision ? "Upload Hasil Revisi & Tandai Selesai" : "Simpan & Tandai Selesai") + "</button></div>");
         $("mCancel").addEventListener("click", closeModal);
-        $("delGen").addEventListener("click", function () { $("delPass").value = genDeliveryCode(); });
+        $("delPass").addEventListener("input", function () { draftSave(draftKey, { pass: this.value }); });
+        $("delGen").addEventListener("click", function () { $("delPass").value = genDeliveryCode(); draftSave(draftKey, { pass: $("delPass").value }); });
         $("delCopy").addEventListener("click", function () {
           var v = $("delPass").value.trim();
           if (!v) { toast("Sandi masih kosong.", "err"); return; }
@@ -3370,6 +3938,7 @@
             }
             return saveOrder(o);
           }).then(function () {
+            draftClear(draftKey);
             closeModal();
             toast((isRevision ? "Hasil revisi terkirim — " : "File hasil terkirim — ") + o.no + " sekarang Selesai. Sandi: " + pass, "ok");
             rerenderOrderViews();
@@ -3441,6 +4010,24 @@
       function openProductForm(p) {
         var isNew = !p;
         p = p || { id: "", name: "", cat: "CV", sub: S.prodSub !== "semua" ? S.prodSub : "Topi", price: 0, stock: 1, weight: 1, desc: "", img: "", fisik: S.prodKind === "thrifting", sort: S.products.length };
+        if (!isNew) { var pClone = {}; for (var pk in p) pClone[pk] = p[pk]; p = pClone; }
+        /* Draf form produk: isian yang belum disimpan dipulihkan dari
+           perangkat — refresh tidak menghapusnya; draf hanya hilang bila
+           pemilik menghapusnya sendiri atau produknya berhasil disimpan. */
+        var draftKey = isNew ? "product-new" : "product-" + p.id;
+        var formDraft = draftLoad(draftKey);
+        if (formDraft) {
+          if (typeof formDraft.name === "string") p.name = formDraft.name;
+          if (typeof formDraft.desc === "string") p.desc = formDraft.desc;
+          if (typeof formDraft.img === "string") p.img = formDraft.img;
+          if (typeof formDraft.cat === "string" && formDraft.cat) p.cat = formDraft.cat;
+          if (typeof formDraft.sub === "string" && formDraft.sub) p.sub = formDraft.sub;
+          if (formDraft.price != null && formDraft.price !== "") p.price = Math.max(0, Number(formDraft.price) || 0);
+          else if (formDraft.price === "") p.price = 0;
+          if (formDraft.stock != null && formDraft.stock !== "") p.stock = Math.max(0, parseInt(formDraft.stock, 10) || 0);
+          if (formDraft.weight != null && formDraft.weight !== "") { var dw = parseFloat(formDraft.weight); if (!isNaN(dw)) p.weight = dw; }
+          p.fisik = !!formDraft.fisik;
+        }
         var catOpts = JASA_CATS.map(function (c) { return '<option value="' + c + '"' + (p.cat === c ? " selected" : "") + ">" + c + "</option>"; }).join("");
         var subOpts = THRIFT_SUBS.map(function (c) { return '<option value="' + c + '"' + (p.sub === c ? " selected" : "") + ">" + c + "</option>"; }).join("");
         openModal("<h3>" + (isNew ? "Tambah Produk" : "Edit Produk") + "</h3><p class='m-sub'>" + (isNew ? "Produk baru langsung tampil di toko pembeli setelah disimpan." : "Perubahan langsung berlaku di toko pembeli.") + "</p>" +
@@ -3456,8 +4043,21 @@
           '<img id="pfImgPreview" class="img-preview" src="' + esc(imgURL(p.img)) + '" alt="Pratinjau gambar produk" ' + (p.img ? "" : 'style="display:none"') + ' />' +
           '<button class="btn small" type="button" id="pfImgBtn">Pilih Gambar</button><input type="file" id="pfImgFile" accept="image/*" class="hidden" />' +
           (p.img ? '<button class="btn small ghost-danger" type="button" id="pfImgClear">Hapus Gambar</button>' : "") + "</div></div>" +
-          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn primary" id="mOk" type="button">Simpan Produk</button></div>');
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn ghost-danger" id="mClearDraft" type="button">Hapus Draf</button><button class="btn primary" id="mOk" type="button">Simpan Produk</button></div>');
         var pendingImg = p.img, imgChanged = false;
+        function persistDraft() {
+          draftSave(draftKey, {
+            name: $("pfName") ? $("pfName").value : p.name,
+            fisik: $("pfKind") ? $("pfKind").value === "thrifting" : !!p.fisik,
+            cat: $("pfCat") ? $("pfCat").value : p.cat,
+            sub: $("pfSub") ? $("pfSub").value : p.sub,
+            price: $("pfPrice") ? $("pfPrice").value : "",
+            stock: $("pfStock") ? $("pfStock").value : "",
+            weight: $("pfWeight") ? $("pfWeight").value : "",
+            desc: $("pfDesc") ? $("pfDesc").value : p.desc,
+            img: pendingImg || ""
+          });
+        }
         function syncKind() {
           var fisik = $("pfKind").value === "thrifting";
           $("pfCatWrap").classList.toggle("hidden", fisik);
@@ -3466,16 +4066,22 @@
         }
         syncKind();
         $("pfKind").addEventListener("change", syncKind);
+        $("pfKind").addEventListener("change", persistDraft);
+        ["pfName", "pfPrice", "pfStock", "pfWeight", "pfDesc"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("input", persistDraft); });
+        ["pfCat", "pfSub"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("change", persistDraft); });
+        var clearProdDraft = $("mClearDraft");
+        if (clearProdDraft) clearProdDraft.addEventListener("click", function () { draftClear(draftKey); closeModal(); toast("Draf form produk dihapus.", "ok"); });
         $("pfImgBtn").addEventListener("click", function () { $("pfImgFile").click(); });
         $("pfImgFile").addEventListener("change", function () {
           var f = this.files[0]; if (!f) return;
           fileToDataURL(f, 1000, 0.82).then(function (d) {
             pendingImg = d; imgChanged = true;
             var pv = $("pfImgPreview"); pv.src = d; pv.style.display = "";
+            persistDraft();
           }).catch(function () { toast("Gambar tidak bisa dibaca.", "err"); });
         });
         var clr = $("pfImgClear");
-        if (clr) clr.addEventListener("click", function () { pendingImg = ""; imgChanged = true; $("pfImgPreview").style.display = "none"; });
+        if (clr) clr.addEventListener("click", function () { pendingImg = ""; imgChanged = true; $("pfImgPreview").style.display = "none"; persistDraft(); });
         $("mCancel").addEventListener("click", closeModal);
         $("mOk").addEventListener("click", function () {
           var name = $("pfName").value.trim();
@@ -3497,6 +4103,7 @@
           saveProductRow(np).then(function () {
             if (isNew) S.products.push(np);
             else { var old = prodById(np.id); if (old) { for (var k in np) old[k] = np[k]; } }
+            draftClear(draftKey);
             closeModal(); toast("Produk “" + name + "” tersimpan.", "ok");
             renderProducts(); renderDashboard();
           }).catch(function () { closeModal(); });
@@ -3545,6 +4152,9 @@
         S.pendingWelcome = st.welcomeImage || "";
         updateWelcomePreview();
         renderRatesForm();
+        /* Isian form pengaturan yang belum disimpan menimpa nilai server —
+           draf yang diketik pemilik sebelum refresh tidak hilang. */
+        applySettingsDraft();
       }
       function renderRatesForm() {
         var st = S.settings; if (!st) return;
@@ -3582,6 +4192,7 @@
           btn.disabled = false; btn.textContent = "Simpan Semua Pengaturan";
           if (res.error) { toast("Gagal menyimpan pengaturan: " + res.error.message, "err"); return; }
           $("hdrStoreName").textContent = st.storeName;
+          draftClear("settings");
           toast("Pengaturan tersimpan — toko pembeli langsung ikut berubah.", "ok");
         });
       }
@@ -3725,6 +4336,8 @@
         $("threadListWrap").classList.add("hidden");
         $("threadDetail").classList.remove("hidden");
         $("chatMsgs").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat percakapan…</div>';
+        var chatDraft = draftLoad("chat-" + id);
+        $("chatInput").value = (chatDraft && typeof chatDraft.text === "string") ? chatDraft.text : "";
         renderThreadHead();
         refreshOpenThread(true);
       }
@@ -3814,6 +4427,7 @@
           btn.disabled = false;
           if (res.error) { toast("Gagal mengirim pesan: " + res.error.message, "err"); return; }
           $("chatInput").value = "";
+          draftClear("chat-" + S.openThreadId);
           S.chatAttach = null;
           $("chatAttachInfo").classList.add("hidden");
           refreshOpenThread(true);
@@ -3917,6 +4531,7 @@
 
       /* ================= IKAT EVENT ================= */
       function wireEvents() {
+        restoreFiltersDraft();
         /* Login */
         $("pwEye").addEventListener("click", function () {
           var i = $("loginPass"); i.type = i.type === "password" ? "text" : "password";
@@ -4028,16 +4643,23 @@
           });
         });
         $("orderStageFilter").addEventListener("change", function () { S.orderPage = 1; saveViewState(); renderOrders(); });
-        $("orderSearch").addEventListener("input", function () { S.orderPage = 1; renderOrders(); });
+        $("orderSearch").addEventListener("input", function () { S.orderPage = 1; saveFiltersDraft(); renderOrders(); });
         $("addManualOrderBtn").addEventListener("click", function () { openOrderForm(null); });
         var buyerSearchEl = $("buyerSearch");
-        if (buyerSearchEl) buyerSearchEl.addEventListener("input", function () { if (!S.openBuyerKey) renderBuyers(); });
+        if (buyerSearchEl) buyerSearchEl.addEventListener("input", function () { saveFiltersDraft(); if (!S.openBuyerKey) renderBuyers(); });
         document.querySelectorAll("#arsipTabSeg button").forEach(function (b) {
           b.addEventListener("click", function () {
             S.arsipTab = b.getAttribute("data-atab");
             S.openArsipChatId = null;
             saveViewState();
             renderArsip();
+          });
+        });
+        document.querySelectorAll("#konsFilterSeg button").forEach(function (b) {
+          b.addEventListener("click", function () {
+            S.konsFilter = b.getAttribute("data-kfilter");
+            saveViewState();
+            renderKonsinyasi();
           });
         });
 
@@ -4052,12 +4674,19 @@
         });
         $("repDlExcel").addEventListener("click", function () { downloadReport(S.reportMonth, "excel"); });
         $("repDlCsv").addEventListener("click", function () { downloadReport(S.reportMonth, "csv"); });
-        $("prodSearch").addEventListener("input", renderProducts);
+        $("prodSearch").addEventListener("input", function () { saveFiltersDraft(); renderProducts(); });
         $("prodCatFilter").addEventListener("change", function () { saveViewState(); renderProducts(); });
         $("addProductBtn").addEventListener("click", function () { openProductForm(null); });
 
         /* Pengaturan */
         $("settingsForm").addEventListener("submit", saveSettings);
+        $("settingsForm").addEventListener("input", collectSettingsDraft);
+        $("settingsForm").addEventListener("change", collectSettingsDraft);
+        $("settingsClearDraftBtn").addEventListener("click", function () {
+          draftClear("settings");
+          fillSettingsForm();
+          toast("Isian form pengaturan dihapus — kembali ke pengaturan yang tersimpan.", "ok");
+        });
         $("logoUploadBtn").addEventListener("click", function () { $("logoFile").click(); });
         $("logoFile").addEventListener("change", function () {
           var f = this.files[0]; if (!f) return;
@@ -4065,13 +4694,14 @@
             S.pendingLogo = d;
             $("setLogoPreview").src = d;
             if (!S.pendingWelcome) updateWelcomePreview();
+            collectSettingsDraft();
             toast("Logo baru siap — jangan lupa klik Simpan Semua Pengaturan.");
           }).catch(function () { toast("Logo tidak bisa dibaca.", "err"); });
           this.value = "";
         });
         $("logoDefaultBtn").addEventListener("click", function () {
           defaultLogoDataURL().then(function (d) {
-            if (d) { S.pendingLogo = d; $("setLogoPreview").src = d; if (!S.pendingWelcome) updateWelcomePreview(); toast("Logo bawaan (pemilik berkunci) dipilih — klik Simpan untuk menerapkan."); }
+            if (d) { S.pendingLogo = d; $("setLogoPreview").src = d; if (!S.pendingWelcome) updateWelcomePreview(); collectSettingsDraft(); toast("Logo bawaan (pemilik berkunci) dipilih — klik Simpan untuk menerapkan."); }
           });
         });
         $("welcomeUploadBtn").addEventListener("click", function () { $("welcomeFile").click(); });
@@ -4080,6 +4710,7 @@
           fileToDataURL(f, 1200, 0.85).then(function (d) {
             S.pendingWelcome = d;
             updateWelcomePreview();
+            collectSettingsDraft();
             toast("Foto sambutan baru siap — jangan lupa klik Simpan Semua Pengaturan.");
           }).catch(function () { toast("Foto sambutan tidak bisa dibaca.", "err"); });
           this.value = "";
@@ -4087,6 +4718,7 @@
         $("welcomeDefaultBtn").addEventListener("click", function () {
           S.pendingWelcome = "";
           updateWelcomePreview();
+          collectSettingsDraft();
           toast("Foto sambutan dikembalikan ke bawaan (logo toko) — klik Simpan Semua Pengaturan untuk menerapkan.");
         });
 
@@ -4102,6 +4734,7 @@
         $("chatBackBtn").addEventListener("click", closeThread);
         $("endThreadBtn").addEventListener("click", endThread);
         $("chatForm").addEventListener("submit", sendChat);
+        $("chatInput").addEventListener("input", function () { draftSave("chat-" + (S.openThreadId || "umum"), { text: this.value }); });
         $("chatAttachBtn").addEventListener("click", function () { $("chatFile").click(); });
         $("chatFile").addEventListener("change", function () {
           var f = this.files[0]; if (!f) return;
