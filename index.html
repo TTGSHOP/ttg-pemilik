@@ -1987,15 +1987,18 @@
       var WA_ORDER_CATS = ["CV", "PPT", "Olah Data", "Transkrip", "Toko Online"];
       function isWaOrderItem(it) { return WA_ORDER_CATS.indexOf(itemCatOf(it)) >= 0; }
       /* Kategori jasa yang hasilnya berupa FILE yang dilampirkan pemilik
-         per barang di detail pesanan: Undangan, Pamflet, Edit Foto.
-         Jasa jalur WhatsApp (WA_ORDER_CATS) TIDAK termasuk — hasilnya
-         dikoordinasikan lewat kotak WhatsApp, bukan lampiran per barang.
+         per barang di detail pesanan: SEMUA jasa online — Undangan,
+         Pamflet, Edit Foto, dan juga jasa jalur WhatsApp (CV, PPT, Olah
+         Data, Transkrip, Toko Online). Untuk Toko Online tautannya
+         berupa link toko; login pemilik tetap dikirim lewat WhatsApp
+         seperti biasa (kotak WhatsApp tidak berubah). Thrifting tidak
+         termasuk — barang fisik tidak punya file hasil per barang.
          File/tautan hasil tersimpan di item itu sendiri sebagai
          items[].hasil = { name, data, url }: data berisi data URL
          base64 untuk file yang diunggah, url berisi tautan hasil. */
-      var FILE_RESULT_CATS = ["Undangan", "Pamflet", "Edit Foto"];
+      var FILE_RESULT_CATS = ["CV", "Undangan", "Pamflet", "Olah Data", "Transkrip", "PPT", "Edit Foto", "Toko Online"];
       function isFileResultItem(it, o) {
-        if (!it || isWaOrderItem(it)) return false;
+        if (!it) return false;
         if (itemKindOf(it, o) !== "jasa") return false;
         return FILE_RESULT_CATS.indexOf(itemCatOf(it)) >= 0;
       }
@@ -2193,11 +2196,12 @@
         return txt.replace(/^\s+|\s+$/g, "");
       }
       /* Blok "File Hasil per Barang" di detail pesanan: satu baris untuk
-         tiap barang yang hasilnya berupa file (Undangan, Pamflet, Edit
-         Foto — lihat isFileResultItem). Barang yang sudah punya lampiran
+         tiap barang jasa online yang hasilnya berupa file/tautan (semua
+         kategori di FILE_RESULT_CATS — lihat isFileResultItem, termasuk
+         jasa jalur WhatsApp). Barang yang sudah punya lampiran
          menampilkan file/tautannya beserta tombol Unduh/Ganti/Hapus;
          yang belum punya menampilkan tombol "Lampirkan File Hasil".
-         Jasa jalur WhatsApp tidak muncul di blok ini. */
+         Thrifting tidak muncul di blok ini. */
       function itemHasilBlockHtml(o) {
         var rows = [];
         (o.items || []).forEach(function (it, idx) {
@@ -2280,9 +2284,9 @@
           '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>" +
           (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
           "</div>";
-        /* File hasil per barang (Undangan/Pamflet/Edit Foto) — tepat di
-           bawah Isi Pesanan, supaya pemilik melampirkan hasil tiap barang
-           dari detail pesanan ini juga. */
+        /* File hasil per barang (semua jasa online, termasuk jasa
+           WhatsApp) — tepat di bawah Isi Pesanan, supaya pemilik
+           melampirkan hasil tiap barang dari detail pesanan ini juga. */
         h += itemHasilBlockHtml(o);
         h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
           (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
@@ -3809,7 +3813,9 @@
       }
       /* Dialog "Lampirkan File Hasil" untuk satu barang: pemilik bisa
          mengunggah file (gambar/PDF, maks. 5 MB — disimpan sebagai data
-         URL base64) atau menempel tautan hasil (mis. link undangan).
+         URL base64) atau menempel tautan hasil (mis. link undangan;
+         untuk Toko Online tautannya berupa link toko, sedangkan login
+         pemilik tetap dikirim lewat WhatsApp seperti biasa).
          Isian tautan disimpan sebagai draf di perangkat, mengikuti pola
          form pemilik lain; pilihan file tidak bisa disimpan peramban. */
       function openItemHasilDialog(o, idx) {
@@ -3819,11 +3825,14 @@
         var draftKey = "itemhasil-" + o.id + "-" + idx;
         var formDraft = draftLoad(draftKey);
         var initUrl = (formDraft && typeof formDraft.url === "string") ? formDraft.url : (cur.url || "");
+        var catHasil = itemCatOf(it);
+        var contohTautan = catHasil === "Toko Online" ? "link toko" : (catHasil === "Undangan" ? "link undangan online" : "tautan hasil");
+        var catatanToko = catHasil === "Toko Online" ? " Login pemilik tetap dikirim lewat WhatsApp seperti biasa." : "";
         openModal("<h3>Lampirkan File Hasil</h3>" +
-          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>. Unggah file hasil (gambar/PDF) atau tempel tautan hasil, mis. link undangan online — isi salah satu saja sudah cukup.</p>" +
+          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>. Unggah file hasil (gambar/PDF) atau tempel tautan hasil, mis. " + esc(contohTautan) + " — isi salah satu saja sudah cukup." + esc(catatanToko) + "</p>" +
           (cur.data ? '<p class="hint">File terlampir saat ini: <b>' + esc(cur.name || "File hasil") + "</b> — pilih file baru hanya bila ingin menggantinya.</p>" : "") +
           '<div class="field"><label for="ihFile">Upload file hasil (gambar/PDF, maks. 5 MB)</label><input class="input" id="ihFile" type="file" accept="image/*,.pdf,application/pdf" /></div>' +
-          '<div class="field"><label for="ihUrl">Atau tautan hasil</label><input class="input" id="ihUrl" type="url" inputmode="url" placeholder="https://…" value="' + esc(initUrl) + '" /></div>' +
+          '<div class="field"><label for="ihUrl">Atau tautan hasil' + (catHasil === "Toko Online" ? " (link toko)" : "") + '</label><input class="input" id="ihUrl" type="url" inputmode="url" placeholder="https://…" value="' + esc(initUrl) + '" /></div>' +
           '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn gold" id="mOk" type="button">Simpan File Hasil</button></div>');
         $("mCancel").addEventListener("click", closeModal);
         $("ihUrl").addEventListener("input", function () { draftSave(draftKey, { url: this.value }); });
