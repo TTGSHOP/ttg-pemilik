@@ -2375,8 +2375,12 @@
          tiap barang jasa online yang hasilnya berupa file/tautan (semua
          kategori di FILE_RESULT_CATS — lihat isFileResultItem, termasuk
          jasa jalur WhatsApp). Barang yang sudah punya lampiran
-         menampilkan file/tautannya beserta tombol Unduh/Ganti/Hapus;
-         yang belum punya menampilkan tombol "Lampirkan File Hasil".
+         menampilkan file/tautannya beserta tombol Unduh, "Kirim Ulang /
+         Ganti File", dan Hapus — tombol kirim ulang itu SELALU tampil
+         selama ada lampiran, apa pun status pesanannya dan termasuk
+         setelah ada permintaan revisi, supaya pemilik bisa mengirim
+         ulang (mengganti) file hasil per barang kapan saja; yang belum
+         punya menampilkan tombol "Lampirkan File Hasil".
          Thrifting tidak muncul di blok ini. */
       function itemHasilBlockHtml(o) {
         var rows = [];
@@ -2394,7 +2398,7 @@
             r += "</div>";
             r += '<div class="hasil-actions">' +
               (hs.data ? '<button class="btn small" type="button" data-hasil-act="download" data-hasil-idx="' + idx + '">Unduh File</button>' : "") +
-              '<button class="btn small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '">Ganti</button>' +
+              '<button class="btn gold small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '">Kirim Ulang / Ganti File</button>' +
               '<button class="btn ghost-danger small" type="button" data-hasil-act="remove" data-hasil-idx="' + idx + '">Hapus</button></div>';
           } else {
             r += '<p class="hasil-none">Belum ada file hasil untuk barang ini.</p>' +
@@ -2405,7 +2409,8 @@
         });
         if (!rows.length) return "";
         return '<div class="detail-block"><h4>File Hasil per Barang</h4>' +
-          '<p style="margin-bottom:2px">Lampirkan file hasil (gambar/PDF) atau tautan hasil untuk tiap barang di bawah ini. Lampiran tersimpan di pesanan ini dan bisa diganti atau dihapus kapan saja.</p>' +
+          '<p style="margin-bottom:2px">Lampirkan file hasil (gambar/PDF) atau tautan hasil untuk tiap barang di bawah ini. Lampiran tersimpan di pesanan ini dan bisa dikirim ulang (diganti) atau dihapus kapan saja — termasuk setelah pembeli meminta revisi.</p>' +
+          (o.revisionPending ? '<p style="background:var(--amber-soft);border-radius:9px;padding:9px 11px;margin-top:8px"><b>Pembeli meminta revisi:</b> ' + esc(o.revisionPending) + ' — kirim ulang file hasil barang yang direvisi dengan tombol <b>Kirim Ulang / Ganti File</b> pada barang itu; file baru menggantikan file yang lama.</p>' : "") +
           rows.join("") + "</div>";
       }
       function orderDetailHtml(o) {
@@ -4049,12 +4054,12 @@
         var catHasil = itemCatOf(it);
         var contohTautan = catHasil === "Toko Online" ? "link toko" : (catHasil === "Undangan" ? "link undangan online" : "tautan hasil");
         var catatanToko = catHasil === "Toko Online" ? " Login pemilik tetap dikirim lewat WhatsApp seperti biasa." : "";
-        openModal("<h3>Lampirkan File Hasil</h3>" +
-          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>. Unggah file hasil (gambar/PDF) atau tempel tautan hasil, mis. " + esc(contohTautan) + " — isi salah satu saja sudah cukup." + esc(catatanToko) + "</p>" +
-          (cur.data ? '<p class="hint">File terlampir saat ini: <b>' + esc(cur.name || "File hasil") + "</b> — pilih file baru hanya bila ingin menggantinya.</p>" : "") +
+        openModal("<h3>" + ((cur.data || cur.url) ? "Kirim Ulang / Ganti File Hasil" : "Lampirkan File Hasil") + "</h3>" +
+          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>. Unggah file hasil (gambar/PDF) atau tempel tautan hasil, mis. " + esc(contohTautan) + " — isi salah satu saja sudah cukup." + ((cur.data || cur.url) ? " File/tautan baru yang disimpan menggantikan yang lama." : "") + esc(catatanToko) + "</p>" +
+          (cur.data ? '<p class="hint">File terlampir saat ini: <b>' + esc(cur.name || "File hasil") + "</b> — pilih file baru hanya bila ingin menggantinya.</p>" : (cur.url ? '<p class="hint">Tautan hasil saat ini: <b>' + esc(cur.url) + "</b> — pilih file baru atau ubah tautannya untuk mengirim ulang.</p>" : "")) +
           '<div class="field"><label for="ihFile">Upload file hasil (gambar/PDF, maks. 5 MB)</label><input class="input" id="ihFile" type="file" accept="image/*,.pdf,application/pdf" /></div>' +
           '<div class="field"><label for="ihUrl">Atau tautan hasil' + (catHasil === "Toko Online" ? " (link toko)" : "") + '</label><input class="input" id="ihUrl" type="url" inputmode="url" placeholder="https://…" value="' + esc(initUrl) + '" /></div>' +
-          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn gold" id="mOk" type="button">Simpan File Hasil</button></div>');
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn gold" id="mOk" type="button">' + ((cur.data || cur.url) ? "Kirim Ulang File Hasil" : "Simpan File Hasil") + "</button></div>");
         $("mCancel").addEventListener("click", closeModal);
         $("ihUrl").addEventListener("input", function () { draftSave(draftKey, { url: this.value }); });
         $("mOk").addEventListener("click", function () {
