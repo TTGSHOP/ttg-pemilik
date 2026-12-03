@@ -1933,6 +1933,80 @@
           return res;
         });
       }
+      /* Update TERTARGET hanya kolom-kolom revisi pesanan (penanda
+         menunggu, daftar permintaan, dan teks menunggu yang menempel di
+         kolom refund.__x) — pola yang sama dengan saveOrderItemsOnly,
+         dipakai saat status revisi menunggu dibersihkan dari jalur
+         kirim ulang file hasil per barang. */
+      function saveOrderRevisionOnly(o) {
+        var row = orderToRow(o);
+        return sb.from("store_orders").update({
+          revision_pending: row.revision_pending,
+          revision_requests: row.revision_requests,
+          refund: row.refund
+        }).eq("id", o._dbid || o.id).then(function (res) {
+          if (res.error) throw res.error;
+          return res;
+        });
+      }
+      /* ================= REVISI MENUNGGU PER BARANG =================
+         Pembeli meminta revisi PER BARANG (tiap barang punya jatah
+         revisinya sendiri, minimal 3×): selama barang itu berstatus
+         revisi menunggu, tombol Minta Revisi di toko pembeli tidak
+         muncul lagi untuk barang itu. Penanda menunggu di item bisa
+         berupa teks permintaan pada field pending milik item dan/atau
+         entri permintaan yang belum ditandai selesai (done) di daftar
+         permintaan item itu — kedua bentuk dibaca di sini supaya
+         konsisten dengan yang ditulis toko pembeli. */
+      var ITEM_REV_PENDING_FIELDS = ["revisionPending", "revision_pending", "revPending", "revisiPending"];
+      function itemRevisionPending(it) {
+        if (!it || typeof it !== "object") return false;
+        for (var i = 0; i < ITEM_REV_PENDING_FIELDS.length; i++) {
+          var v = it[ITEM_REV_PENDING_FIELDS[i]];
+          if (typeof v === "string" ? !!v : !!v) return true;
+        }
+        if (Array.isArray(it.revisionRequests)) {
+          for (var j = 0; j < it.revisionRequests.length; j++) {
+            if (it.revisionRequests[j] && !it.revisionRequests[j].done) return true;
+          }
+        }
+        return false;
+      }
+      /* Hapus status revisi menunggu SATU barang: kosongkan field
+         pending miliknya dan tandai permintaan revisinya selesai.
+         Mengembalikan true bila barang itu memang sedang menunggu
+         revisi. Jatah revisi (revisionLeft dsb.) TIDAK diubah — yang
+         dihapus hanya status menunggunya. */
+      function clearItemRevisionPending(it) {
+        if (!it || typeof it !== "object") return false;
+        var had = itemRevisionPending(it);
+        if (!had) return false;
+        ITEM_REV_PENDING_FIELDS.forEach(function (f) {
+          if (!Object.prototype.hasOwnProperty.call(it, f)) return;
+          var v = it[f];
+          it[f] = (typeof v === "boolean") ? false : (typeof v === "string" ? "" : null);
+        });
+        if (Array.isArray(it.revisionRequests)) it.revisionRequests.forEach(function (r) { if (r) r.done = true; });
+        return true;
+      }
+      /* Potret status revisi (item + pesanan) sebelum diubah, untuk
+         dikembalikan persis seperti semula bila penyimpanan gagal. */
+      function snapshotRevisionState(o, it) {
+        function cp(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+        var snap = { orderPending: o.revisionPending, orderRequests: cp(o.revisionRequests), item: {} };
+        ITEM_REV_PENDING_FIELDS.concat(["revisionRequests"]).forEach(function (f) {
+          snap.item[f] = { has: Object.prototype.hasOwnProperty.call(it, f), val: cp(it[f]) };
+        });
+        return snap;
+      }
+      function restoreRevisionState(o, it, snap) {
+        if (!snap) return;
+        o.revisionPending = snap.orderPending;
+        if (snap.orderRequests === undefined) delete o.revisionRequests; else o.revisionRequests = snap.orderRequests;
+        Object.keys(snap.item).forEach(function (f) {
+          if (snap.item[f].has) it[f] = snap.item[f].val; else delete it[f];
+        });
+      }
       function saveProductRow(p, idx) {
         return sb.from("store_products").upsert(productToRow(p, idx)).then(function (res) {
           if (res.error) { toast("Gagal menyimpan produk: " + res.error.message, "err"); throw res.error; }
@@ -2388,6 +2462,10 @@
           if (!isFileResultItem(it, o)) return;
           var hs = itemHasil(it);
           var r = '<div class="hasil-row"><div class="hasil-name">' + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</div>";
+          if (itemRevisionPending(it)) {
+            var pendTxt = (typeof it.revisionPending === "string" && it.revisionPending) ? it.revisionPending : "";
+            r += '<p style="background:var(--amber-soft);border-radius:9px;padding:8px 10px;margin-top:6px;font-size:13.5px"><b>⏳ Revisi menunggu untuk barang ini:</b>' + (pendTxt ? " " + esc(pendTxt) : "") + ' — kirim ulang file hasil barang ini; begitu tersimpan, status revisi menunggunya otomatis terhapus dan pembeli bisa meminta revisi berikutnya.</p>';
+          }
           if (hs) {
             r += '<div class="hasil-file">';
             if (hs.data && hs.data.indexOf("data:image/") === 0) {
@@ -2410,7 +2488,7 @@
         if (!rows.length) return "";
         return '<div class="detail-block"><h4>File Hasil per Barang</h4>' +
           '<p style="margin-bottom:2px">Lampirkan file hasil (gambar/PDF) atau tautan hasil untuk tiap barang di bawah ini. Lampiran tersimpan di pesanan ini dan bisa dikirim ulang (diganti) atau dihapus kapan saja — termasuk setelah pembeli meminta revisi.</p>' +
-          (o.revisionPending ? '<p style="background:var(--amber-soft);border-radius:9px;padding:9px 11px;margin-top:8px"><b>Pembeli meminta revisi:</b> ' + esc(o.revisionPending) + ' — kirim ulang file hasil barang yang direvisi dengan tombol <b>Kirim Ulang / Ganti File</b> pada barang itu; file baru menggantikan file yang lama.</p>' : "") +
+          (o.revisionPending ? '<p style="background:var(--amber-soft);border-radius:9px;padding:9px 11px;margin-top:8px"><b>Pembeli meminta revisi:</b> ' + esc(o.revisionPending) + ' — kirim ulang file hasil barang yang direvisi dengan tombol <b>Kirim Ulang / Ganti File</b> pada barang itu; file baru menggantikan file yang lama, dan status revisi menunggu barang itu otomatis terhapus begitu file baru tersimpan.</p>' : "") +
           rows.join("") + "</div>";
       }
       function orderDetailHtml(o) {
@@ -4031,9 +4109,33 @@
         if (!it) return Promise.reject(new Error("Barang tidak ditemukan di pesanan ini."));
         var hadPrev = Object.prototype.hasOwnProperty.call(it, "hasil");
         var prev = it.hasil;
+        var revSnap = snapshotRevisionState(target, it);
         if (hasil) it.hasil = hasil; else delete it.hasil;
-        return saveOrderItemsOnly(target).catch(function (e) {
+        /* Mengirim (ulang) file hasil untuk barang yang sedang menunggu
+           revisi berarti revisinya sudah dikerjakan: status revisi
+           menunggu barang itu dihapus (di item), dan bila tidak ada
+           lagi barang lain di pesanan ini yang menunggu revisi, status
+           revisi menunggu di tingkat pesanan ikut dihapus — supaya
+           pembeli bisa meminta revisi berikutnya untuk barang itu.
+           Menghapus lampiran (hasil kosong) tidak menyentuh status
+           revisi. Nilai lama semuanya dikembalikan bila simpan gagal. */
+        var info = { revisionCleared: false, orderRevisionCleared: false };
+        if (hasil && clearItemRevisionPending(it)) {
+          info.revisionCleared = true;
+          var anyPending = (target.items || []).some(itemRevisionPending);
+          var orderHasPending = !!target.revisionPending ||
+            (Array.isArray(target.revisionRequests) && target.revisionRequests.some(function (r) { return r && !r.done; }));
+          if (!anyPending && orderHasPending) {
+            target.revisionPending = "";
+            if (Array.isArray(target.revisionRequests)) target.revisionRequests.forEach(function (r) { if (r) r.done = true; });
+            info.orderRevisionCleared = true;
+          }
+        }
+        var p = saveOrderItemsOnly(target);
+        if (info.orderRevisionCleared) p = p.then(function () { return saveOrderRevisionOnly(target); });
+        return p.then(function () { return info; }).catch(function (e) {
           if (hadPrev) it.hasil = prev; else delete it.hasil;
+          restoreRevisionState(target, it, revSnap);
           throw e;
         });
       }
@@ -4071,10 +4173,11 @@
           var build = f
             ? fileToDataURL(f, 0).then(function (d) { return { name: f.name, data: d, url: url }; })
             : Promise.resolve({ name: cur.name || "", data: cur.data || "", url: url });
-          build.then(function (hasil) { return saveItemHasil(o, idx, hasil); }).then(function () {
+          build.then(function (hasil) { return saveItemHasil(o, idx, hasil); }).then(function (info) {
             draftClear(draftKey);
             closeModal();
-            toast("File hasil untuk “" + (it.name || "Item") + "” tersimpan di pesanan " + (o.no || "") + ".", "ok");
+            toast("File hasil untuk “" + (it.name || "Item") + "” tersimpan di pesanan " + (o.no || "") + "." +
+              (info && info.revisionCleared ? " Status revisi menunggu barang ini sudah dihapus — pembeli sekarang bisa meminta revisi berikutnya." : ""), "ok");
             rerenderOrderViews();
           }).catch(function (e) {
             closeModal();
