@@ -261,6 +261,14 @@
       .wa-deliv .wa-deliv-text{margin:8px 0 0;font-size:13.5px;line-height:1.55;color:var(--ink)}
       .wa-deliv-num{margin-top:9px;background:#fff;border:1px solid #1d7a4f;border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
       .wa-deliv-num b{font-weight:800;letter-spacing:.02em}
+      .wa-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e3f2e8;color:#145c3a;border:1px solid #1d7a4f;font-size:11px;font-weight:700;vertical-align:middle;white-space:nowrap}
+      .wa-deliv-items{margin-top:9px;background:#fff;border:1px solid #1d7a4f;border-radius:10px;padding:9px 11px;font-size:13.5px}
+      .wa-deliv-items .wd-title{font-weight:800;color:#145c3a;margin-bottom:3px}
+      .wa-deliv-items ul{margin:0;padding:0;list-style:none}
+      .wa-deliv-items li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+      .wa-deliv-items li .wd-name{min-width:0}
+      .wa-deliv-items li .wd-price{font-weight:700;white-space:nowrap}
+      .wa-deliv-items .wd-total{display:flex;justify-content:space-between;gap:10px;border-top:1px dashed #bcd8c6;margin-top:5px;padding-top:6px;font-weight:800}
       .proof-img{width:100%;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
       /* ---------- Data Undangan (detail pesanan) ----------
          Blok data isian form undangan dari toko pembeli (items[].inv_form):
@@ -1911,6 +1919,39 @@
         }
         return (p && p.img) ? imgURL(p.img) : "";
       }
+      /* Kategori sebuah item pesanan: dari it.cat bila tersimpan, selain itu
+         dari produknya (lewat pid, atau dicocokkan dari nama produk untuk
+         pesanan lama). Dipakai untuk menandai jasa yang pemesanannya
+         dialihkan ke WhatsApp di toko pembeli. */
+      function itemCatOf(it) {
+        if (!it) return "";
+        if (it.cat) return it.cat;
+        var p = it.pid ? prodById(it.pid) : null;
+        if (!p && it.name) {
+          for (var i = 0; i < S.products.length; i++) if (S.products[i].name === it.name) { p = S.products[i]; break; }
+        }
+        return (p && p.cat) || "";
+      }
+      /* Kategori jasa yang di toko pembeli langsung dialihkan ke WhatsApp
+         saat checkout (bukan form checkout biasa): CV, PPT, Olah Data,
+         Transkrip, dan Toko Online. */
+      var WA_ORDER_CATS = ["CV", "PPT", "Olah Data", "Transkrip", "Toko Online"];
+      function isWaOrderItem(it) { return WA_ORDER_CATS.indexOf(itemCatOf(it)) >= 0; }
+      /* Daftar isi pesanan untuk blok "Isi Pesanan" di detail pesanan:
+         nama, jumlah, harga per baris — jasa yang dipesan lewat WhatsApp
+         diberi label "via WhatsApp" supaya pemilik langsung tahu jasa
+         mana saja yang datangnya dari jalur WA. */
+      function orderItemsListHtml(o) {
+        return (o.items || []).map(function (it) {
+          var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
+          var img = orderItemImg(it);
+          var thumb = img
+            ? '<img class="it-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(it.name || "Item") + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />'
+            : '<span class="it-thumb" aria-hidden="true"></span>';
+          var waTag = isWaOrderItem(it) ? '<span class="wa-tag">via WhatsApp</span>' : "";
+          return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + waTag + "</span><span class='it-price'>" + line + "</span></li>";
+        }).join("");
+      }
       function orderCardHtml(o, compact) {
         var isNew = !!S.unseen[o.id] && o.status !== "Dibatalkan";
         var items = (o.items || []).map(function (it) {
@@ -2045,6 +2086,18 @@
         var noteText = cleanBuyerNote(o.note, invForms);
 
         var h = '<div class="oc-detail">';
+        /* Isi Pesanan — selalu blok pertama di detail, supaya pemilik
+           langsung melihat jasa/barang apa saja yang dipesan (termasuk
+           jasa yang pemesanannya lewat WhatsApp) tanpa harus menggulir
+           kembali ke kartu pesanan di atas. */
+        var isiSubtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
+        var waItemNames = (o.items || []).filter(isWaOrderItem).map(function (it) { return it.name || "Item"; });
+        h += '<div class="detail-block"><h4>Isi Pesanan</h4><ul class="oc-items">' + orderItemsListHtml(o) + "</ul>" +
+          '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(isiSubtotal) + "</span></div>" +
+          (o.kind === "thrifting" ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
+          '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>" +
+          (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
+          "</div>";
         h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
           (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
         h += invFormsHtml(invForms);
@@ -3855,6 +3908,17 @@
           '<p class="wa-deliv-text">' + (done
             ? "Pesanan ini sudah selesai: link toko, link aplikasi pemilik, serta email &amp; kata sandi pemilik dikirim penjual lewat WhatsApp ke nomor pembeli di bawah ini."
             : "Untuk jasa ini tidak ada file hasil yang diupload — setelah pembayaran terverifikasi dan toko selesai dibuat, link toko, link aplikasi pemilik, serta email &amp; kata sandi pemilik dikirim lewat WhatsApp ke nomor pembeli di bawah ini.") + "</p>";
+        /* Ringkasan jasa yang dipesan, tampil di dalam kotak ini juga —
+           supaya pemilik tahu persis jasa apa saja yang dipesan pembeli
+           lewat jalur WhatsApp ini tanpa menggulir ke blok lain. */
+        if ((o.items || []).length) {
+          h += '<div class="wa-deliv-items"><div class="wd-title">Jasa yang dipesan:</div><ul>' +
+            (o.items || []).map(function (it) {
+              var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
+              return '<li><span class="wd-name">' + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + '</span><span class="wd-price">' + line + "</span></li>";
+            }).join("") + "</ul>" +
+            '<div class="wd-total"><span>Total</span><span>' + rp(o.total) + "</span></div></div>";
+        }
         if (phone) {
           h += '<div class="wa-deliv-num">Nomor tujuan: <b>' + esc(phone) + '</b><br />Pastikan nomor ini aktif di WhatsApp — ke nomor inilah link &amp; login dikirim.</div>';
         } else {
