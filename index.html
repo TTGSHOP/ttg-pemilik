@@ -252,8 +252,8 @@
       .og-buyer{font-weight:800;font-size:16.5px;color:var(--navy)}
       .og-buyer span{color:var(--ink-2);font-weight:500;font-size:13.5px}
       .og-count{margin-left:auto;background:var(--navy);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:4px 11px;white-space:nowrap}
-      .og-total{flex-basis:100%;font-size:13px;color:var(--ink-2)}
-      .og-total b{color:var(--navy)}
+      .og-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1.5px solid var(--navy-2);padding:10px 2px;font-size:14px;color:var(--ink-2)}
+      .og-foot b{color:var(--navy);font-size:15px}
       .order-group .order-card{box-shadow:none;margin-bottom:10px}
       .order-group .order-card:last-child{margin-bottom:10px}
       .oc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -2487,10 +2487,10 @@
       function buyerGroupHtml(g) {
         var total = g.orders.reduce(function (s, o) { return s + (Number(o.total) || 0); }, 0);
         var head = '<div class="og-head"><span class="og-buyer">' + esc(g.name) + (g.phone ? ' <span>· ' + esc(g.phone) + "</span>" : "") + "</span>" +
-          '<span class="og-count">' + g.orders.length + " pesanan</span>" +
-          (g.orders.length > 1 ? '<span class="og-total">Total semua pesanan pembeli ini: <b>' + rp(total) + "</b></span>" : "") + "</div>";
+          '<span class="og-count">' + g.orders.length + " pesanan</span></div>";
         var inner = g.orders.map(function (o) { return orderCardHtml(o, false, true); }).join("");
-        return '<section class="order-group" aria-label="Pesanan dari ' + esc(g.name) + '">' + head + inner + "</section>";
+        var foot = g.orders.length > 1 ? '<div class="og-foot"><span>Total Keseluruhan</span><b>' + rp(total) + "</b></div>" : "";
+        return '<section class="order-group" aria-label="Pesanan dari ' + esc(g.name) + '">' + head + inner + foot + "</section>";
       }
       function renderOrders() {
         updateOrderTabs();
