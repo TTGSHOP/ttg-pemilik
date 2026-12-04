@@ -1631,7 +1631,7 @@
             await new Promise(function (res) { setTimeout(res, 0); });
             var initPromise = OneSignal.init({
               appId: ONESIGNAL_APP_ID,
-              serviceWorkerPath: "ttg-pemilik/OneSignalSDKWorker.js",
+              serviceWorkerPath: "/ttg-pemilik/OneSignalSDKWorker.js",
               serviceWorkerParam: { scope: "/ttg-pemilik/" },
               promptOptions: { slidedown: { prompts: [{ type: "push", autoPrompt: false }] } },
               welcomeNotification: { title: "TTG Pemilik", message: "Notifikasi pesanan & chat sudah aktif." }
