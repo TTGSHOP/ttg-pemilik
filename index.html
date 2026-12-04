@@ -2300,6 +2300,11 @@
             if (it.revisionRequests[j] && !it.revisionRequests[j].done) return true;
           }
         }
+        if (Array.isArray(it.revRequests)) {
+          for (var k = 0; k < it.revRequests.length; k++) {
+            if (it.revRequests[k] && !it.revRequests[k].done) return true;
+          }
+        }
         return false;
       }
       /* Hapus status revisi menunggu SATU barang: kosongkan field
@@ -2316,7 +2321,7 @@
           var v = it[f];
           it[f] = (typeof v === "boolean") ? false : (typeof v === "string" ? "" : null);
         });
-        if (Array.isArray(it.revisionRequests)) it.revisionRequests.forEach(function (r) { if (r) r.done = true; });
+        if (Array.isArray(it.revRequests)) it.revRequests.forEach(function (r) { if (r) r.done = true; });
         return true;
       }
       /* Potret status revisi (item + pesanan) sebelum diubah, untuk
@@ -2324,7 +2329,7 @@
       function snapshotRevisionState(o, it) {
         function cp(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
         var snap = { orderPending: o.revisionPending, orderRequests: cp(o.revisionRequests), item: {} };
-        ITEM_REV_PENDING_FIELDS.concat(["revisionRequests"]).forEach(function (f) {
+        ITEM_REV_PENDING_FIELDS.concat(["revisionRequests", "revRequests"]).forEach(function (f) {
           snap.item[f] = { has: Object.prototype.hasOwnProperty.call(it, f), val: cp(it[f]) };
         });
         return snap;
@@ -5092,6 +5097,25 @@
         if (!it || ITEM_PSTATUSES.indexOf(value) < 0) return;
         var prev = itemPstatus(it);
         if (value === prev) return;
+        /* Pengaman "Selesai tanpa File Hasil": barang jasa yang hasilnya
+           berupa file tidak langsung ditandai Selesai bila kedua slot
+           File Hasilnya (hasil & hasil2) masih kosong — pemilik ditanya
+           dulu, dan status hanya berubah bila ia menekan "Ya". Barang
+           Thrifting tidak kena pengaman ini (bukan barang berkas). */
+        if (value === "Selesai" && isFileResultItem(it, o) && !itemHasilSlot(it, 1) && !itemHasilSlot(it, 2)) {
+          openModal("<h3>Tandai Selesai?</h3><div class='m-sub'>Barang ini belum ada File Hasil — tetap tandai Selesai?</div>" +
+            '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Tidak</button>' +
+            '<button class="btn primary" id="mOk" type="button">Ya</button></div>');
+          $("mCancel").addEventListener("click", function () { closeModal(); if (selEl) selEl.value = prev; });
+          $("mOk").addEventListener("click", function () { closeModal(); applyItemPstatus(o, idx, value, selEl); });
+          return;
+        }
+        applyItemPstatus(o, idx, value, selEl);
+      }
+      function applyItemPstatus(o, idx, value, selEl) {
+        var it = (o.items || [])[idx];
+        if (!it) return;
+        var prev = itemPstatus(it);
         var prevIstatus = it.istatus;
         it.pstatus = value;
         it.istatus = value;
