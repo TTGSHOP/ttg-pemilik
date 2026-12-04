@@ -2818,13 +2818,14 @@
         var kinds = orderKinds(o);
         var mixed = kinds.jasa && kinds.thrifting;
         var isFinish = grouped && S.orderKind === "finish";
-        /* Kartu ringkas (tab Selesai): hanya nomor pesanan + nama pembeli,
-           tanpa daftar barang dan rincian — daftar barang & detail lengkap
-           baru tampil begitu kartunya dibuka (Detail & Kelola).
-           Pengecualian: filter Finish TIDAK ringkas — pesanan selesai
-           tampil sebagai satu paket lengkap (semua barang + catatan),
-           supaya catatannya langsung bisa dilihat & diakses. */
-        var slim = !!summaryOnly && !isFinish && !S.openOrders[o.id];
+        /* Kartu ringkas: hanya nomor pesanan + nama pembeli, tanpa
+           daftar barang, rincian harga, dan label paket — daftar barang
+           & detail lengkap (semua barang, subtotal/ongkir/total,
+           catatan) baru tampil begitu kartunya dibuka (Detail & Kelola).
+           Berlaku di tab Selesai (summaryOnly) DAN di filter Finish:
+           kartu Finish juga ringkas seperti ini, supaya daftar pesanan
+           selesai enak dilihat dan tidak panjang. */
+        var slim = (!!summaryOnly || isFinish) && !S.openOrders[o.id];
         /* Filter jenis (di daftar Pesanan): di dalam kartu hanya barang
            jenis yang dipilih yang ditampilkan — mis. filter Thrifting
            hanya menampilkan barang thrifting di paket itu. Filter Finish
@@ -2846,7 +2847,8 @@
           : "";
         /* Catatan pesanan pada tampilan Finish: catatan pembeli (sudah
            dibersihkan dari ringkasan Data Undangan, sama seperti di
-           detail) tampil langsung di kartu paket selesai ini. */
+           detail) tampil di kartu begitu kartunya dibuka lewat tombol
+           Detail — pada kartu ringkas catatan ini tidak tampil. */
         var finishNote = "";
         if (isFinish) {
           var fnTxt = "";
@@ -2864,7 +2866,7 @@
         var totals = orderTotalsHtml(o, !!grouped);
         var html = '<article class="order-card' + (isNew ? " is-new" : "") + '" data-oid="' + o.id + '">' +
           '<div class="oc-top"><span class="oc-no">' + esc(o.no || "-") + "</span>" +
-          (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + kindChip(o) +
+          (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + (slim && isFinish ? "" : kindChip(o)) +
           '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
           (grouped ? "" : '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>") +
           (slim ? "" : blockedBannerHtml(o) + pkgLabel +
