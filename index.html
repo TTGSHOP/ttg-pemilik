@@ -1609,16 +1609,24 @@
          (palet warna + tumpukan font), jadi toko pembeli tinggal membaca
          dan menerapkannya tanpa perlu daftar tema sendiri. */
       var STORE_THEMES = [
-        { id: "navy-gold", name: "Navy Gold", desc: "Biru navy & emas — tampilan toko saat ini.", isDefault: true,
-          colors: { primary: "#0d2a47", primary2: "#143d63", accent: "#b98a1c", accentStrong: "#9a720f", soft: "#e8eef5", accentSoft: "#faf0d2", bg: "linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%)" } },
-        { id: "zamrud", name: "Zamrud Elegan", desc: "Hijau zamrud tua & emas sampanye — kalem dan mewah.",
-          colors: { primary: "#0a3527", primary2: "#12503c", accent: "#c9a24b", accentStrong: "#a8863a", soft: "#e6f0ea", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#fbf7ea 0%,#eef4e4 30%,#e2efe4 55%,#d3e8da 100%)" } },
-        { id: "marun", name: "Marun Klasik", desc: "Merah marun anggur & tembaga — hangat dan berkelas.",
-          colors: { primary: "#47101f", primary2: "#651a2d", accent: "#c98a5a", accentStrong: "#a96f42", soft: "#f6e9ec", accentSoft: "#f9ecdf", bg: "linear-gradient(165deg,#fdf3ec 0%,#f9e8e2 30%,#f3e0e4 60%,#eddbe2 100%)" } },
-        { id: "arang-toska", name: "Arang Toska", desc: "Abu arang modern & toska segar — tegas dan bersih.",
-          colors: { primary: "#1e242e", primary2: "#2f3947", accent: "#14957f", accentStrong: "#0f7a67", soft: "#e9edf1", accentSoft: "#ddf2ec", bg: "linear-gradient(165deg,#f4f6f5 0%,#e9efee 35%,#e0eae9 65%,#d5e5e2 100%)" } },
-        { id: "terakota", name: "Terakota Hangat", desc: "Cokelat terakota & oranye pasir — ramah dan membumi.",
-          colors: { primary: "#5f2d1c", primary2: "#7d3f27", accent: "#d98e4a", accentStrong: "#bd7433", soft: "#f7ece4", accentSoft: "#fbeed9", bg: "linear-gradient(165deg,#fdf6ec 0%,#faecd9 30%,#f6e2ca 60%,#efdbbd 100%)" } }
+        { id: "navy-royale", name: "Navy Emas Royale", desc: "Versi premium dari tema toko sekarang — biru dongker lebih dalam, emas lebih berkilau, jauh lebih mewah.", isDefault: true,
+          colors: { primary: "#081f3a", primary2: "#0e2f52", accent: "#c6a15b", accentStrong: "#96762a", soft: "#e9edf4", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#fdf8e9 0%,#f7f2e7 30%,#eef1ea 58%,#dde6f2 100%)" } },
+        { id: "zamrud", name: "Zamrud Champagne", desc: "Hijau zamrud pekat dengan emas champagne — mewah, adem, dan berkelas.",
+          colors: { primary: "#053527", primary2: "#0a4a36", accent: "#d3b26a", accentStrong: "#8a6a1e", soft: "#e6f0ea", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#fbf7ea 0%,#eef3ea 32%,#e2efe4 62%,#cfe4d6 100%)" } },
+        { id: "bordeaux", name: "Bordeaux Anggur", desc: "Merah anggur tua yang anggun dipadu emas — romantis dan eksklusif, pas untuk undangan.",
+          colors: { primary: "#42091a", primary2: "#641428", accent: "#cf9d5f", accentStrong: "#7c1e33", soft: "#f6e9ec", accentSoft: "#f9ecdf", bg: "linear-gradient(165deg,#fdf3ec 0%,#f8f0ec 32%,#f3e0e4 62%,#ecd3da 100%)" } },
+        { id: "arang-emas", name: "Arang Emas", desc: "Hitam arang pekat dengan sentuhan emas — gaya butik mewah yang tegas dan tak lekang waktu.",
+          colors: { primary: "#121210", primary2: "#1e1e1c", accent: "#c9a227", accentStrong: "#8a6a14", soft: "#eceae4", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#fbf8f1 0%,#f4f1ea 34%,#ece7db 66%,#e0d8c4 100%)" } },
+        { id: "safir", name: "Safir Platinum", desc: "Biru safir dalam dengan aksen platinum keperakan — dingin, rapi, dan sangat elegan.",
+          colors: { primary: "#0d2150", primary2: "#1b3a8f", accent: "#8fa6c9", accentStrong: "#1b3a8f", soft: "#e6ecf7", accentSoft: "#e8edf5", bg: "linear-gradient(165deg,#f4f7fc 0%,#edf1f7 34%,#e2eaf5 66%,#d3deee 100%)" } },
+        { id: "mahoni", name: "Mahoni Karamel", desc: "Cokelat mahoni kaya dengan karamel keemasan — hangat, dewasa, dan terasa mahal.",
+          colors: { primary: "#38200f", primary2: "#57301b", accent: "#d29a4b", accentStrong: "#8a5a24", soft: "#f3e9dc", accentSoft: "#fbeed9", bg: "linear-gradient(165deg,#fdf6ec 0%,#f7efe4 32%,#f1e0c8 64%,#ead3ae 100%)" } },
+        { id: "plum", name: "Plum Kerajaan", desc: "Ungu plum tua bak beludru dengan emas — anggun, berkelas, dan beda dari yang lain.",
+          colors: { primary: "#27102f", primary2: "#3d1a4a", accent: "#c9a24e", accentStrong: "#5b2a72", soft: "#efe8f3", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#faf5f0 0%,#f3eef6 34%,#eadff2 66%,#ddcfe9 100%)" } },
+        { id: "giok", name: "Giok Tembaga", desc: "Hijau giok kebiruan yang dalam dengan tembaga hangat — segar tapi tetap mewah.",
+          colors: { primary: "#06303a", primary2: "#0b4753", accent: "#cf8b4e", accentStrong: "#9a5a24", soft: "#e2efec", accentSoft: "#f9ecdd", bg: "linear-gradient(165deg,#f6f4ea 0%,#ecf3f1 34%,#ddebe6 66%,#c8ded4 100%)" } },
+        { id: "gading", name: "Gading Antik", desc: "Gading hangat dengan espresso dan kuningan antik — terang yang tetap kaya dan elegan.",
+          colors: { primary: "#2c2118", primary2: "#4a3826", accent: "#b08a3e", accentStrong: "#8a6a24", soft: "#f1e9da", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#fffdf7 0%,#faf5ea 36%,#f3ead6 68%,#eadfc2 100%)" } }
       ];
       var STORE_FONTS = [
         { id: "jakarta", name: "Plus Jakarta Sans", desc: "Font toko saat ini — modern dan netral.", isDefault: true, family: "Plus Jakarta Sans",
@@ -1649,7 +1657,7 @@
         };
       }
       function applySettingsRow(r) {
-        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)), themeId: "navy-gold", fontId: "jakarta" };
+        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)), themeId: "navy-royale", fontId: "jakarta" };
         if (!r) return st;
         if (typeof r.store_name === "string" && r.store_name) st.storeName = r.store_name;
         if (typeof r.store_desc === "string") st.storeDesc = r.store_desc;
@@ -5265,7 +5273,7 @@
         $("setLogoPreview").src = st.storeLogo ? imgURL(st.storeLogo) : "assets/img-a83f25c87bb7.webp";
         S.pendingWelcome = st.welcomeImage || "";
         updateWelcomePreview();
-        S.pendingTheme = st.themeId || "navy-gold";
+        S.pendingTheme = st.themeId || "navy-royale";
         S.pendingFont = st.fontId || "jakarta";
         renderThemeFontOptions();
         renderRatesForm();
@@ -5287,7 +5295,7 @@
       function renderThemeFontOptions() {
         var tWrap = $("themeOptions"), fWrap = $("fontOptions");
         if (!tWrap || !fWrap) return;
-        var curT = S.pendingTheme || (S.settings ? S.settings.themeId : "navy-gold") || "navy-gold";
+        var curT = S.pendingTheme || (S.settings ? S.settings.themeId : "navy-royale") || "navy-royale";
         var curF = S.pendingFont || (S.settings ? S.settings.fontId : "jakarta") || "jakarta";
         tWrap.innerHTML = STORE_THEMES.map(function (t) {
           var c = t.colors;
@@ -5310,7 +5318,7 @@
       }
       function updateThemeFontPreview() {
         var box = $("tfPreview"); if (!box) return;
-        var t = themeById(S.pendingTheme || (S.settings ? S.settings.themeId : "navy-gold"));
+        var t = themeById(S.pendingTheme || (S.settings ? S.settings.themeId : "navy-royale"));
         var f = fontById(S.pendingFont || (S.settings ? S.settings.fontId : "jakarta"));
         var c = t.colors;
         var nameEl = $("setStoreName");
@@ -5336,7 +5344,7 @@
         st.danaNo = $("setDana").value.replace(/[^0-9]/g, "");
         st.storeLogo = S.pendingLogo != null ? S.pendingLogo : (st.storeLogo || "");
         st.welcomeImage = S.pendingWelcome != null ? S.pendingWelcome : (st.welcomeImage || "");
-        st.themeId = themeById(S.pendingTheme || st.themeId || "navy-gold").id;
+        st.themeId = themeById(S.pendingTheme || st.themeId || "navy-royale").id;
         st.fontId = fontById(S.pendingFont || st.fontId || "jakarta").id;
         document.querySelectorAll("[data-rate]").forEach(function (inp) {
           var i = Number(inp.getAttribute("data-rate")), z = inp.getAttribute("data-zone");
