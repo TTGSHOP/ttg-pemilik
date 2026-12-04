@@ -277,9 +277,10 @@
       .detail-block{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:12px}
       .detail-block h4{margin:0 0 7px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3)}
       .detail-block p{margin:3px 0;font-size:14px;overflow-wrap:anywhere}
-      /* Kotak Pengiriman via WhatsApp — khusus pesanan jasa Toko Online.
-         Sengaja dibuat sama persis dengan kotak yang dilihat pembeli di
-         tokonya (hijau, judul & tulisan yang sama, lengkap nomor tujuan). */
+      /* Kotak WhatsApp — khusus pesanan jasa Toko Online di detail
+         pesanan: tanpa judul, hanya keterangan singkat bahwa jasa di
+         bawahnya diproses lewat WhatsApp dan hasil dikirim lewat
+         WhatsApp dan Riwayat, daftar jasa, nomor tujuan, tombol chat. */
       .wa-deliv{border:1.5px solid #1d7a4f;background:#e3f2e8;border-radius:12px;padding:12px 13px;margin-bottom:12px}
       .wa-deliv-head{display:flex;align-items:center;gap:8px;font-weight:800;color:#145c3a;font-size:15px}
       .wa-deliv-head .dic{width:30px;height:30px;border-radius:8px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;color:#145c3a}
@@ -2581,13 +2582,23 @@
         }
 
         /* Pengiriman thrifting — tampil bila pesanan berisi barang
-           thrifting, termasuk pada pesanan campuran (1 paket). */
+           thrifting, termasuk pada pesanan campuran (1 paket). Blok ini
+           juga menyediakan tombol Lacak Paket (bila resi sudah terisi)
+           dan Isi/Ubah Resi yang bisa dipakai kapan saja — termasuk
+           setelah status Selesai — karena pesanan bisa naik ke Selesai
+           lewat status per barang tanpa sempat mengisi resi. Pesanan
+           thrifting yang Selesai tanpa resi diberi peringatan jelas. */
         if (kinds.thrifting) {
-          h += '<div class="detail-block"><h4>Pengiriman' + (kinds.jasa ? " (Thrifting)" : "") + '</h4>' +
+          var resiMissingDone = o.status === "Selesai" && !(o.resi && String(o.resi).trim());
+          h += '<div class="detail-block"' + (resiMissingDone ? ' style="border-color:#e3a008;background:#fffaf0"' : "") + '><h4>Pengiriman' + (kinds.jasa ? " (Thrifting)" : "") + '</h4>' +
             "<p>Kurir: <b>" + esc(o.shipName || "-") + "</b>" + (o.shipZone ? " · Zona: " + esc(o.shipZone) : "") + (o.shipWeightKg ? " · Berat: " + esc(o.shipWeightKg) + " kg" : "") + "</p>" +
             "<p>Nomor resi: <b>" + (o.resi ? esc(o.resi) : "belum diisi") + "</b></p>" +
+            (resiMissingDone ? '<p style="color:#8a5a00;font-weight:700">⚠️ Pesanan ini sudah Selesai tapi nomor resinya belum diisi — pembeli tidak bisa melacak paketnya. Isi resinya lewat tombol di bawah ini.</p>' : "") +
             (o.buyerReceivedAt ? "<p>✅ Pembeli menandai pesanan <b>sudah diterima</b> pada " + esc(o.buyerReceivedAt) + ".</p>" : (o.status === "Dikirim" ? "<p>Menunggu pembeli menandai “Pesanan Diterima”, atau ubah status ke Selesai.</p>" : "")) +
-            "</div>";
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+            (o.resi ? '<a class="btn small" target="_blank" rel="noopener" href="' + esc(trackUrl(o)) + '">🔍 Lacak Paket</a>' : "") +
+            '<button class="btn small" type="button" data-act="resi-edit">' + (o.resi ? "✏️ Ubah Resi" : "➕ Isi Resi") + "</button>" +
+            "</div></div>";
         }
 
         /* Pengiriman hasil jasa. Khusus pesanan TOKO ONLINE: tidak ada
@@ -4061,6 +4072,7 @@
           return;
         }
         if (act === "edit") { openOrderForm(o); return; }
+        if (act === "resi-edit") { openResiEditDialog(o); return; }
         if (act === "cancel") { openCancelDialog(o); return; }
         if (act === "delete") { openDeleteOrderDialog(o); return; }
         if (act === "delivery-upload") { openDeliveryDialog(o, false); return; }
@@ -4239,6 +4251,47 @@
             .catch(function () { closeModal(); rerenderOrderViews(); });
         });
         setTimeout(function () { var i = $("resiInput"); if (i) i.focus(); }, 60);
+      }
+      /* Tautan lacak paket untuk resi sebuah pesanan: diarahkan ke situs
+         pelacakan resmi kurirnya bila dikenal (JNE, J&T, SiCepat,
+         AnterAja); kurir lain / nama kurir tidak dikenal memakai
+         cekresi.com yang mendeteksi kurir dari nomor resinya. Dipakai
+         tombol "Lacak Paket" di blok Pengiriman detail pesanan. */
+      function trackUrl(o) {
+        var resi = encodeURIComponent(String((o && o.resi) || "").trim());
+        var c = String((o && o.shipName) || "").toUpperCase();
+        if (c.indexOf("JNE") >= 0) return "https://www.jne.co.id/id/tracking/trace/" + resi;
+        if (c.indexOf("J&T") >= 0 || c.indexOf("JNT") >= 0) return "https://jet.co.id/track";
+        if (c.indexOf("SICEPAT") >= 0) return "https://www.sicepat.com/checkAwb/" + resi;
+        if (c.indexOf("ANTERAJA") >= 0 || c.indexOf("ANTER AJA") >= 0) return "https://anteraja.id/tracking/" + resi;
+        return "https://cekresi.com/?noresi=" + resi;
+      }
+      /* Isi / ubah nomor resi TANPA mengubah status pesanan — jalan
+         keluar untuk pesanan thrifting yang statusnya sudah Selesai
+         (mis. naik otomatis lewat status per barang) sebelum resinya
+         sempat diisi lewat dialog "Dikirim". Boleh dikosongkan untuk
+         menghapus resi yang salah. Draf mengikuti aturan simpan isian
+         form: tersimpan otomatis di perangkat, hilang setelah disimpan
+         atau lewat tombol Hapus Draf. */
+      function openResiEditDialog(o) {
+        var draftKey = "resi-edit-" + o.id;
+        var formDraft = draftLoad(draftKey);
+        var initResi = (formDraft && typeof formDraft.resi === "string") ? formDraft.resi : (o.resi || "");
+        openModal("<h3>" + (o.resi ? "Ubah Nomor Resi" : "Isi Nomor Resi") + "</h3><p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> (" + esc(o.shipName || "kurir") + "), status saat ini <b>" + esc(o.status) + "</b>. Menyimpan di sini <b>tidak mengubah status</b> — resi ini tampil ke pembeli dan bisa dilacak dari blok Pengiriman.</p>" +
+          '<div class="field"><label for="resiEditInput">Nomor resi</label><input class="input" id="resiEditInput" type="text" placeholder="Contoh: JP1234567890" value="' + esc(initResi) + '" /></div>' +
+          '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn ghost-danger" id="mClearDraft" type="button">Hapus Draf</button><button class="btn primary" id="mOk" type="button">Simpan Resi</button></div>');
+        $("mCancel").addEventListener("click", closeModal);
+        $("resiEditInput").addEventListener("input", function () { draftSave(draftKey, { resi: this.value }); });
+        var clearEditDraft = $("mClearDraft");
+        if (clearEditDraft) clearEditDraft.addEventListener("click", function () { draftClear(draftKey); closeModal(); toast("Draf nomor resi dihapus.", "ok"); });
+        $("mOk").addEventListener("click", function () {
+          var v = $("resiEditInput").value.trim();
+          var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
+          o.resi = v;
+          saveOrder(o).then(function () { draftClear(draftKey); closeModal(); toast(v ? ("Nomor resi " + o.no + " disimpan: " + v + ".") : ("Nomor resi " + o.no + " dikosongkan."), "ok"); rerenderOrderViews(); })
+            .catch(function () { closeModal(); rerenderOrderViews(); });
+        });
+        setTimeout(function () { var i = $("resiEditInput"); if (i) i.focus(); }, 60);
       }
       function openCancelDialog(o) {
         var reasons = ["Stok habis", "Jasa tidak bisa dikerjakan", "Lainnya"];
