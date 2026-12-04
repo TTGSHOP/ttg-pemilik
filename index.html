@@ -3071,22 +3071,39 @@
            jasa yang pemesanannya lewat WhatsApp) tanpa harus menggulir
            kembali ke kartu pesanan di atas. */
         var kinds = orderKinds(o);
+        /* Detail mengikuti filter jenis yang aktif secara menyeluruh:
+           filter Thrifting aktif → detail HANYA berisi hal khusus
+           thrifting (Isi Pesanan thrifting, Pengiriman Thrifting,
+           Alamat & Penerima, Pembayaran, Refund) — semua blok khusus
+           jasa disembunyikan: paragraf "berisi Jasa Online dan
+           Thrifting", daftar jasa WhatsApp, File Hasil per Barang,
+           Data Undangan, kotak pengiriman hasil jasa, dan Revisi jasa.
+           Filter Jasa Online aktif → detail hanya berisi hal khusus
+           jasa — blok Pengiriman Thrifting disembunyikan. Filter
+           Finish / tanpa filter jenis → detail lengkap seperti biasa.
+           Nomor pesanan tetap tampil di kartu seperti biasa. */
+        var thriftOnly = S.orderKind === "thrifting";
+        var jasaOnly = S.orderKind === "jasa";
         var waItemNames = (o.items || []).filter(function (it) {
           return isWaOrderItem(it) && (!S.orderKind || S.orderKind === "semua" || S.orderKind === "finish" || itemKindOf(it, o) === S.orderKind);
         }).map(function (it) { return it.name || "Item"; });
         h += '<div class="detail-block"><h4>Isi Pesanan</h4>' +
-          (kinds.jasa && kinds.thrifting ? '<p style="margin-bottom:4px">' + (isPaketOrder(o) ? 'Pesanan <b>1 paket</b> — berisi ' : 'Pesanan ini berisi ') + '<b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
+          (kinds.jasa && kinds.thrifting && !thriftOnly && !jasaOnly ? '<p style="margin-bottom:4px">' + (isPaketOrder(o) ? 'Pesanan <b>1 paket</b> — berisi ' : 'Pesanan ini berisi ') + '<b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
           '<ul class="oc-items">' + orderItemsListHtml(o) + "</ul>" +
           orderTotalsHtml(o, true) +
-          (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
+          (waItemNames.length && !thriftOnly ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
           "</div>";
         /* File hasil per barang (semua jasa online, termasuk jasa
            WhatsApp) — tepat di bawah Isi Pesanan, supaya pemilik
-           melampirkan hasil tiap barang dari detail pesanan ini juga. */
-        h += itemHasilBlockHtml(o);
+           melampirkan hasil tiap barang dari detail pesanan ini juga.
+           Blok khusus jasa ini tidak tampil saat filter Thrifting
+           aktif. */
+        if (!thriftOnly) h += itemHasilBlockHtml(o);
         h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
           (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
-        h += invFormsHtml(invForms);
+        /* Data Undangan adalah data khusus jasa — tidak tampil saat
+           filter Thrifting aktif. */
+        if (!thriftOnly) h += invFormsHtml(invForms);
 
         /* Pembayaran */
         h += '<div class="detail-block"><h4>Pembayaran</h4>' +
@@ -3124,7 +3141,7 @@
            setelah status Selesai — karena pesanan bisa naik ke Selesai
            lewat status per barang tanpa sempat mengisi resi. Pesanan
            thrifting yang Selesai tanpa resi diberi peringatan jelas. */
-        if (kinds.thrifting) {
+        if (kinds.thrifting && !jasaOnly) {
           var resiMissingDone = o.status === "Selesai" && !(o.resi && String(o.resi).trim());
           h += '<div class="detail-block"' + (resiMissingDone ? ' style="border-color:#e3a008;background:#fffaf0"' : "") + '><h4>Pengiriman' + (kinds.jasa ? " (Thrifting)" : "") + '</h4>' +
             "<p>Kurir: <b>" + esc(o.shipName || "-") + "</b>" + (o.shipZone ? " · Zona: " + esc(o.shipZone) : "") + (o.shipWeightKg ? " · Berat: " + esc(o.shipWeightKg) + " kg" : "") + "</p>" +
@@ -3143,7 +3160,7 @@
            yang dipesan, nomor tujuan, dan tombol Chat WA Pembeli.
            Blok Revisi di bawah tetap tampil. Jasa lain tetap pakai
            blok File Hasil & Revisi seperti biasa. */
-        if (kinds.jasa && orderHasTokoOnline(o)) {
+        if (!thriftOnly && kinds.jasa && orderHasTokoOnline(o)) {
           h += waDeliveryBoxHtml(o);
           if (o.revisionPending || (Array.isArray(o.revisionRequests) && o.revisionRequests.length)) {
             var leftTxtTO = o.revisionExhausted ? "Kuota revisi sudah habis" : ("Sisa revisi pembeli: " + Math.max(1, o.revisionLeft) + " dari 3");
@@ -3161,7 +3178,7 @@
           }
         }
         /* Revisi jasa */
-        else if (kinds.jasa) {
+        else if (!thriftOnly && kinds.jasa) {
           var leftTxt = o.revisionExhausted ? "Kuota revisi sudah habis" : ("Sisa revisi pembeli: " + Math.max(1, o.revisionLeft) + " dari 3");
           h += '<div class="detail-block"><h4>File Hasil & Revisi</h4>';
           if (o.delivery && o.delivery.fileName) {
