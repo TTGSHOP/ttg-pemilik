@@ -2954,21 +2954,26 @@
       }
       function cleanBuyerNote(note, forms) {
         var txt = String(note || "");
-        if (!txt || !forms || !forms.length) return txt;
-        /* Cara utama: hapus blok ringkasan yang persis seperti yang ditulis
-           toko pembeli dari data inv_form ini. */
-        forms.forEach(function (inv) {
-          var lines = ["— DATA UNDANGAN: " + (inv.product || "") + " —"];
-          inv.fields.forEach(function (fd) { lines.push((fd.label || "") + ": " + (fd.value == null ? "" : fd.value)); });
-          lines.push("Foto: " + inv.photos.length + " foto terlampir pada data pesanan ini (items → inv_form → photos).");
-          var block = lines.join("\n");
-          var idx = txt.indexOf(block);
-          if (idx >= 0) txt = (txt.slice(0, idx) + txt.slice(idx + block.length)).replace(/\n{3,}/g, "\n\n");
-        });
-        /* Cadangan: bila teks ringkasannya tidak persis sama (mis. pesanan
-           dari versi toko yang berbeda), potong mulai dari penandanya —
-           ringkasan undangan selalu menempel di akhir catatan. */
-        var cut = txt.search(/(^|\n)\s*— DATA UNDANGAN:/);
+        if (!txt) return txt;
+        /* Hapus SEMUA blok ringkasan data form yang ditempel toko pembeli
+           ke catatan: "— DATA UNDANGAN:", "— DATA PAMFLET:", dan secara
+           umum blok apa pun yang diawali "— DATA ". Ringkasan form selalu
+           menempel di akhir catatan (bisa menyambung di baris yang sama
+           dengan kata pembeli), jadi potong mulai dari penanda pertamanya
+           sampai akhir — yang tersisa hanya kata-kata pembeli sendiri.
+           Blok persis dari data inv_form juga dihapus lebih dulu untuk
+           berjaga-jaga bila ringkasannya tidak di akhir. */
+        if (forms && forms.length) {
+          forms.forEach(function (inv) {
+            var lines = ["— DATA UNDANGAN: " + (inv.product || "") + " —"];
+            inv.fields.forEach(function (fd) { lines.push((fd.label || "") + ": " + (fd.value == null ? "" : fd.value)); });
+            lines.push("Foto: " + inv.photos.length + " foto terlampir pada data pesanan ini (items → inv_form → photos).");
+            var block = lines.join("\n");
+            var idx = txt.indexOf(block);
+            if (idx >= 0) txt = (txt.slice(0, idx) + txt.slice(idx + block.length)).replace(/\n{3,}/g, "\n\n");
+          });
+        }
+        var cut = txt.search(/[-–—]\s*DATA\s/);
         if (cut >= 0) txt = txt.slice(0, cut);
         return txt.replace(/^\s+|\s+$/g, "");
       }
@@ -3077,7 +3082,9 @@
            Alamat & Penerima, Pembayaran, Refund) — semua blok khusus
            jasa disembunyikan: paragraf "berisi Jasa Online dan
            Thrifting", daftar jasa WhatsApp, File Hasil per Barang,
-           Data Undangan, kotak pengiriman hasil jasa, dan Revisi jasa.
+           Data Undangan, kotak pengiriman hasil jasa, Revisi jasa, dan
+           baris Catatan pembeli (catatan untuk seluruh pesanan, bukan
+           khusus thrifting).
            Filter Jasa Online aktif → detail hanya berisi hal khusus
            jasa — blok Pengiriman Thrifting disembunyikan. Filter
            Finish / tanpa filter jenis → detail lengkap seperti biasa.
@@ -3100,7 +3107,10 @@
            aktif. */
         if (!thriftOnly) h += itemHasilBlockHtml(o);
         h += '<div class="detail-block"><h4>Alamat & Penerima</h4><p><b>' + esc(o.name || "-") + "</b></p>" + addrLines + phoneLine +
-          (noteText ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
+          /* Baris Catatan pembeli disembunyikan saat filter Thrifting
+             aktif: catatan itu catatan untuk seluruh pesanan (isinya data
+             jasa seperti pamflet/undangan), bukan khusus thrifting. */
+          (noteText && !thriftOnly ? "<p><b>Catatan pembeli:</b> " + esc(noteText) + "</p>" : "") + "</div>";
         /* Data Undangan adalah data khusus jasa — tidak tampil saat
            filter Thrifting aktif. */
         if (!thriftOnly) h += invFormsHtml(invForms);
