@@ -74,6 +74,41 @@
         } catch (e) {}
       })();
     </script>
+    <script>
+      /* Tema tersimpan dibaca & dipasang SEKARANG — sebelum halaman digambar —
+         supaya tampilan langsung memakai tema pilihan pemilik (termasuk di
+         layar login), tanpa singgah dulu di tema bawaan lalu berganti.
+         Simpanan ini ditulis oleh applyOwnerTheme() setiap kali tema dimuat
+         dari server atau disimpan dari Pengaturan (kunci "ttg_pemilik_theme_v1"
+         harus sama di kedua tempat). Bila belum ada simpanan (pertama kali),
+         tidak ada yang dipasang dan tema bawaan tampil seperti biasa; begitu
+         pengaturan server selesai dimuat, tema server diterapkan ulang dan
+         simpanan ini diperbarui. */
+      (function () {
+        try {
+          var raw = localStorage.getItem("ttg_pemilik_theme_v1");
+          if (!raw) return;
+          var tf = JSON.parse(raw);
+          if (!tf || typeof tf !== "object") return;
+          var colors = (tf.colors && typeof tf.colors === "object") ? tf.colors : null;
+          if (!colors) return;
+          var root = document.documentElement;
+          if (typeof colors.primary === "string" && colors.primary) root.style.setProperty("--navy", colors.primary);
+          if (typeof colors.primary2 === "string" && colors.primary2) root.style.setProperty("--navy-2", colors.primary2);
+          if (typeof colors.accent === "string" && colors.accent) root.style.setProperty("--gold", colors.accent);
+          if (typeof colors.accentStrong === "string" && colors.accentStrong) root.style.setProperty("--gold-strong", colors.accentStrong);
+          if (typeof colors.soft === "string" && colors.soft) root.style.setProperty("--navy-soft", colors.soft);
+          if (typeof colors.accentSoft === "string" && colors.accentSoft) root.style.setProperty("--gold-soft", colors.accentSoft);
+          if (typeof colors.bg === "string" && colors.bg) root.style.setProperty("--owner-bg", colors.bg);
+          var family = (typeof tf.font_family === "string" && tf.font_family) ? tf.font_family : "";
+          var stack = (typeof tf.font_stack === "string" && tf.font_stack) ? tf.font_stack : "";
+          if (!stack && family) stack = '"' + family + '",system-ui,-apple-system,"Segoe UI",sans-serif';
+          if (stack) root.style.setProperty("--owner-font", stack);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta && typeof colors.primary === "string" && colors.primary) meta.setAttribute("content", colors.primary);
+        } catch (e) {}
+      })();
+    </script>
     <style>
       :root{
         color-scheme: light;
@@ -1805,10 +1840,54 @@
         var c = (tf && tf.colors && typeof tf.colors === "object") ? tf.colors : null;
         return (c && typeof c[key] === "string" && c[key]) ? c[key] : fallback;
       }
+      /* Simpanan tema di perangkat: setiap tema yang diterapkan di sini juga
+         ditulis ke localStorage, supaya skrip kecil di <head> bisa memasangnya
+         sebelum halaman digambar pada kunjungan berikutnya (tanpa kedip tema
+         bawaan). Bila pengaturan server sudah dimuat tapi tidak membawa tema,
+         simpanan dihapus supaya tidak basi. Saat keluar (S.settings kosong),
+         simpanan dibiarkan — layar login berikutnya tetap memakai tema ini. */
+      var THEME_CACHE_KEY = "ttg_pemilik_theme_v1";
+      function syncThemeCache(tf) {
+        try {
+          if (tf && typeof tf === "object" && tf.colors && typeof tf.colors === "object") {
+            localStorage.setItem(THEME_CACHE_KEY, JSON.stringify(tf));
+          } else if (typeof S !== "undefined" && S && S.settings) {
+            localStorage.removeItem(THEME_CACHE_KEY);
+          }
+        } catch (e) {}
+      }
+      /* Pasang lagi tema dari simpanan perangkat — dipakai setelah keluar
+         (applyOwnerTheme mencabut tema karena pengaturan dikosongkan), supaya
+         layar login yang tampil sesudahnya tetap memakai tema tersimpan,
+         bukan tema bawaan. Sama seperti yang dilakukan skrip di <head>. */
+      function applyCachedOwnerTheme() {
+        try {
+          var raw = localStorage.getItem(THEME_CACHE_KEY);
+          if (!raw) return;
+          var tf = JSON.parse(raw);
+          if (!tf || typeof tf !== "object" || !tf.colors || typeof tf.colors !== "object") return;
+          var colors = tf.colors, root = document.documentElement;
+          if (typeof colors.primary === "string" && colors.primary) root.style.setProperty("--navy", colors.primary);
+          if (typeof colors.primary2 === "string" && colors.primary2) root.style.setProperty("--navy-2", colors.primary2);
+          if (typeof colors.accent === "string" && colors.accent) root.style.setProperty("--gold", colors.accent);
+          if (typeof colors.accentStrong === "string" && colors.accentStrong) root.style.setProperty("--gold-strong", colors.accentStrong);
+          if (typeof colors.soft === "string" && colors.soft) root.style.setProperty("--navy-soft", colors.soft);
+          if (typeof colors.accentSoft === "string" && colors.accentSoft) root.style.setProperty("--gold-soft", colors.accentSoft);
+          if (typeof colors.bg === "string" && colors.bg) root.style.setProperty("--owner-bg", colors.bg);
+          var family = (typeof tf.font_family === "string" && tf.font_family) ? tf.font_family : "";
+          var stack = (typeof tf.font_stack === "string" && tf.font_stack) ? tf.font_stack : "";
+          if (!stack && family) stack = '"' + family + '",system-ui,-apple-system,"Segoe UI",sans-serif';
+          if (family) ensureOwnerThemeFontLoaded(family);
+          if (stack) root.style.setProperty("--owner-font", stack);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta && typeof colors.primary === "string" && colors.primary) meta.setAttribute("content", colors.primary);
+        } catch (e) {}
+      }
       function applyOwnerTheme() {
         var root = document.documentElement;
         var tf = (typeof S !== "undefined" && S && S.settings && S.settings.themeFontRaw && typeof S.settings.themeFontRaw === "object") ? S.settings.themeFontRaw : null;
         var colors = (tf && tf.colors && typeof tf.colors === "object") ? tf.colors : null;
+        syncThemeCache(tf);
         var meta = document.querySelector('meta[name="theme-color"]');
         if (!tf || !colors) {
           root.style.removeProperty("--navy");
@@ -1972,6 +2051,8 @@
         stopPolling();
         stopRealtime();
         if (typeof applyOwnerTheme === "function") applyOwnerTheme();
+        /* Layar login sesudah keluar tetap memakai tema tersimpan di perangkat */
+        if (typeof applyCachedOwnerTheme === "function") applyCachedOwnerTheme();
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
         clearBootGate();
