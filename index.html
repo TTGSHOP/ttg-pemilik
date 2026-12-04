@@ -512,6 +512,18 @@
       .archived-banner{background:#eceff3;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;color:var(--ink-2);margin-top:10px}
       .arch-chat-msgs{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:9px;max-height:62dvh;overflow-y:auto}
 
+      /* ---------- Daftar Blokir ---------- */
+      .chip.blocked{background:var(--red);color:#fff}
+      .chip.block-auto{background:var(--red-soft);color:var(--red);border:1px solid #efc4c1}
+      .chip.block-manual{background:#eceff3;color:var(--ink-2)}
+      .blocked-banner{margin-top:10px;background:var(--red-soft);border:1.5px solid var(--red);border-radius:10px;padding:9px 11px;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
+      .blocked-banner b{color:var(--red)}
+      .blocked-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+      .blocked-top{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+      .blocked-phone{font-weight:800;color:var(--navy);font-size:16.5px}
+      .blocked-meta{font-size:13px;color:var(--ink-2);margin-top:5px;line-height:1.55;overflow-wrap:anywhere}
+      .blocked-meta b{color:var(--ink)}
+
       /* ---------- Laporan / pembukuan ---------- */
       .rep-month-row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
       .rep-month-row .field{margin:0;flex:1;min-width:190px}
@@ -616,6 +628,7 @@
           <button class="tab active" data-view="dashboard" type="button">Dashboard</button>
           <button class="tab" data-view="orders" type="button">Pesanan<span class="bdg hidden" id="bdgOrders">0</span></button>
           <button class="tab" data-view="pembeli" type="button">Pembeli</button>
+          <button class="tab" data-view="diblokir" type="button">Diblokir<span class="bdg hidden" id="bdgBlocked">0</span></button>
           <button class="tab" data-view="laporan" type="button">Laporan</button>
           <button class="tab" data-view="products" type="button">Produk</button>
           <button class="tab" data-view="chat" type="button">Live Chat<span class="bdg hidden" id="bdgChat">0</span></button>
@@ -734,6 +747,36 @@
           <p id="buyerCountNote" style="font-size:13px;color:var(--ink-2);margin:0 0 12px">Memuat pembeli…</p>
           <div id="buyersList"></div>
           <div id="buyerDetail" class="hidden"></div>
+        </section>
+
+        <!-- ===== DIBLOKIR ===== -->
+        <section id="view-diblokir" class="hidden">
+          <h2 class="view-title">Nomor Diblokir</h2>
+          <p class="view-sub">Nomor yang diblokir tidak bisa memesan lagi di toko. Blokir bisa terjadi <b>otomatis</b> — bukti bayar satu nomor ditolak <b>2 kali</b>, nomor itu langsung terblokir dan kamu diberi tahu — atau <b>manual</b> lewat form di bawah. Pesanan dari nomor yang diblokir diberi tanda peringatan merah di daftar Pesanan. Nomor WhatsApp tokomu sendiri <b>tidak pernah</b> diblokir otomatis dan penolakan buktinya tidak dihitung, karena itu pesanan tes/contoh dari HP-mu sendiri.</p>
+
+          <div class="panel">
+            <h3>Blokir Nomor Manual</h3>
+            <p class="p-sub">Isi nomor WhatsApp pembeli yang mau diblokir dan alasannya.</p>
+            <form id="blockForm">
+              <div class="two-col">
+                <div class="field">
+                  <label for="blockPhone">Nomor WhatsApp</label>
+                  <input class="input" id="blockPhone" type="tel" inputmode="numeric" placeholder="08xxxxxxxxxx" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="blockReason">Alasan blokir</label>
+                  <input class="input" id="blockReason" type="text" placeholder="mis. Pesan palsu berulang kali" autocomplete="off" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button class="btn danger" type="submit" id="blockSubmitBtn">Blokir Nomor</button>
+                <button class="btn small" type="button" id="blockDraftClearBtn">Hapus Isian</button>
+              </div>
+            </form>
+          </div>
+
+          <p id="blockedCountNote" style="font-size:13px;color:var(--ink-2);margin:0 0 12px">Memuat daftar blokir…</p>
+          <div id="blockedList"></div>
         </section>
 
         <!-- ===== LAPORAN ===== -->
@@ -1056,7 +1099,9 @@
         archivedOrders: [], archivedChats: [], openBuyerKey: null,
         arsipTab: "pesanan", openArsipId: null, openArsipChatId: null, openArsipOrders: {},
         /* Konsinyasi — pendaftaran titip produk dari Live Chat */
-        konsStatus: {}, konsDetailCache: {}, konsFetching: {}, openKonsId: null, konsFilter: "semua", konsStatusRemoteJson: null
+        konsStatus: {}, konsDetailCache: {}, konsFetching: {}, openKonsId: null, konsFilter: "semua", konsStatusRemoteJson: null,
+        /* Daftar Blokir — nomor pembeli yang diblokir (store_blocked_buyers) */
+        blockedBuyers: [], blockedLoaded: false
       };
 
       /* ================= POSISI TAMPILAN (menetap saat refresh) ================= */
@@ -1293,7 +1338,7 @@
          aman dipanggil sebelum aplikasi ditampilkan pertama kali. */
       function applyViewToDom() {
         var name = S.currentView || "dashboard";
-        ["dashboard", "orders", "pembeli", "laporan", "products", "chat", "konsinyasi", "arsip", "settings"].forEach(function (v) {
+        ["dashboard", "orders", "pembeli", "diblokir", "laporan", "products", "chat", "konsinyasi", "arsip", "settings"].forEach(function (v) {
           var sec = $("view-" + v);
           if (sec) sec.classList.toggle("hidden", v !== name);
         });
@@ -1369,7 +1414,7 @@
       function applySavedViewState() {
         var st = loadViewState();
         if (!st) return;
-        if (["dashboard", "orders", "pembeli", "laporan", "products", "chat", "konsinyasi", "arsip", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
+        if (["dashboard", "orders", "pembeli", "diblokir", "laporan", "products", "chat", "konsinyasi", "arsip", "settings"].indexOf(st.view) >= 0) S.currentView = st.view;
         if (typeof st.openKonsId === "string" && st.openKonsId) S.openKonsId = st.openKonsId;
         if (["semua", "Baru", "Dihubungi", "Diterima", "Ditolak"].indexOf(st.konsFilter) >= 0) S.konsFilter = st.konsFilter;
         if (typeof st.openBuyerKey === "string" && st.openBuyerKey) S.openBuyerKey = st.openBuyerKey;
@@ -1777,6 +1822,7 @@
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.orderTab = "aktif"; S.orderPage = 1;
         S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
+        S.blockedBuyers = []; S.blockedLoaded = false;
         S.konsStatus = {}; S.konsDetailCache = {}; S.konsFetching = {}; S.openKonsId = null; S.konsStatusRemoteJson = null;
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
@@ -1804,9 +1850,11 @@
         return Promise.all([
           sb.from("store_products").select("*").order("sort", { ascending: true }),
           sb.from("store_orders").select("*").order("created_at", { ascending: false }),
-          sb.from("store_settings").select("*").eq("id", "main").maybeSingle()
+          sb.from("store_settings").select("*").eq("id", "main").maybeSingle(),
+          sb.from("store_blocked_buyers").select("*").order("blocked_at", { ascending: false })
         ]).then(function (res) {
-          var rp1 = res[0], ro = res[1], rs = res[2];
+          var rp1 = res[0], ro = res[1], rs = res[2], rb = res[3];
+          if (rb && !rb.error) { S.blockedBuyers = rb.data || []; S.blockedLoaded = true; }
           if (rp1.error) toast("Gagal memuat produk: " + rp1.error.message, "err");
           else S.products = (rp1.data || []).map(rowToProduct);
           if (ro.error) toast("Gagal memuat pesanan: " + ro.error.message, "err");
@@ -2169,6 +2217,7 @@
           if (S.openThreadId) { var box = $("chatMsgs"); if (box) box.scrollTop = box.scrollHeight; }
         }
         if (name === "pembeli") renderBuyers();
+        if (name === "diblokir") { renderBlocked(); loadBlocked(); }
         if (name === "dashboard") loadVisits();
         if (name === "konsinyasi") renderKonsinyasi();
         if (name === "arsip") renderArsip();
@@ -2180,6 +2229,8 @@
         var n = Object.keys(S.unseen).filter(function (id) { var o = orderById(id); return o && o.status !== "Dibatalkan"; }).length;
         $("bdgOrders").textContent = n;
         $("bdgOrders").classList.toggle("hidden", n === 0);
+        var bdgB = $("bdgBlocked");
+        if (bdgB) { var blkN = (S.blockedBuyers || []).length; bdgB.textContent = blkN; bdgB.classList.toggle("hidden", blkN === 0); }
         var archN = (S.archivedOrders ? S.archivedOrders.length : 0) + (S.archivedChats ? S.archivedChats.length : 0);
         var bdgA = $("bdgArsip");
         if (bdgA) { bdgA.textContent = archN; bdgA.classList.toggle("hidden", archN === 0); }
@@ -2198,6 +2249,7 @@
         if (typeof renderKonsinyasi === "function") renderKonsinyasi();
         if (typeof renderBuyers === "function") renderBuyers();
         if (typeof renderArsip === "function") renderArsip();
+        if (typeof renderBlocked === "function") renderBlocked();
         updateBadges();
       }
 
@@ -2578,9 +2630,11 @@
           (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + kindChip(o) +
           '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
           (grouped ? "" : '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>") +
+          blockedBannerHtml(o) +
           '<ul class="oc-items">' + items + "</ul>" + totals +
           (o.status === "Dibatalkan" ? '<div class="oc-cancel"><b>Alasan pembatalan:</b> ' + esc(o.cancelReason || "Tidak ada alasan tertulis") + "</div>" : "") +
           '<div class="oc-chips">' + payChip(o.payStatus) + statusChip(o) + countdownChip(o) +
+          (orderBlockedRow(o) ? '<span class="chip blocked">🚫 Nomor Diblokir</span>' : "") +
           (o.refundReq === "Diminta" ? '<span class="chip pay-belum">↩️ Minta Refund</span>' : "") +
           (o.revisionPending ? '<span class="chip pay-menunggu">✏️ Ada Revisi</span>' : "") +
           "</div>" +
@@ -2749,6 +2803,7 @@
         var noteText = cleanBuyerNote(o.note, invForms);
 
         var h = '<div class="oc-detail">';
+        h += blockedBannerHtml(o);
         /* Isi Pesanan — selalu blok pertama di detail, supaya pemilik
            langsung melihat jasa/barang apa saja yang dipesan (termasuk
            jasa yang pemesanannya lewat WhatsApp) tanpa harus menggulir
@@ -3128,6 +3183,159 @@
 
       /* ================= AKSI PESANAN ================= */
       function rerenderOrderViews() { renderDashboard(); renderOrders(); if (typeof renderBuyers === "function") renderBuyers(); if (typeof renderArsip === "function") renderArsip(); updateBadges(); saveOrdersCache(); }
+
+      /* ================= DAFTAR BLOKIR =================
+         Nomor pembeli dikenal dari nomor WhatsApp-nya, dinormalkan ke
+         bentuk lokal (awalan 0) — kunci yang sama seperti pengelompokan
+         tab Pembeli (buyerKeyOf). Daftar blokir tersimpan di tabel
+         store_blocked_buyers (phone = kunci utama), penolakan bukti bayar
+         dicatat di store_proof_rejections.
+         PENGECUALIAN PENTING: nomor WA pemilik sendiri (store_settings.wa)
+         TIDAK PERNAH diblokir otomatis dan penolakan bukti untuk pesanan
+         dari nomor itu TIDAK dihitung — itu pesanan tes/contoh yang dibuat
+         pemilik dari HP-nya sendiri. Blokir manual nomor itu tetap bisa,
+         tapi selalu didahului peringatan khusus. */
+      function normPhoneKey(raw) {
+        var d = String(raw == null ? "" : raw).replace(/[^0-9]/g, "");
+        if (d.indexOf("62") === 0) d = "0" + d.slice(2);
+        return d.length >= 9 ? d : "";
+      }
+      function ownerPhoneKey() { return normPhoneKey(S.settings && S.settings.wa); }
+      function isOwnerPhoneKey(key) {
+        var own = ownerPhoneKey();
+        return !!key && !!own && key === own;
+      }
+      function blockedRowByKey(key) {
+        if (!key) return null;
+        var list = S.blockedBuyers || [];
+        for (var i = 0; i < list.length; i++) if (normPhoneKey(list[i].phone) === key) return list[i];
+        return null;
+      }
+      function orderPhoneKey(o) {
+        var ph = "";
+        try { ph = orderPhone(o) || ""; } catch (e) { ph = ""; }
+        if (!ph && o) ph = o.phone || (o.addrParts && o.addrParts.hp) || "";
+        return normPhoneKey(ph);
+      }
+      function orderBlockedRow(o) { return blockedRowByKey(orderPhoneKey(o)); }
+      function blockedBannerHtml(o) {
+        var b = orderBlockedRow(o);
+        if (!b) return "";
+        return '<div class="blocked-banner">🚫 <b>Nomor pembeli ini DIBLOKIR</b>' + (b.reason ? " — " + esc(b.reason) : "") + ". Periksa baik-baik sebelum memproses pesanan ini; buka blokirnya dari tab <b>Diblokir</b> bila perlu.</div>";
+      }
+      function loadBlocked() {
+        if (!sb || !S.user) return Promise.resolve();
+        return sb.from("store_blocked_buyers").select("*").order("blocked_at", { ascending: false }).then(function (res) {
+          if (!res.error) { S.blockedBuyers = res.data || []; S.blockedLoaded = true; }
+          updateBadges();
+          renderBlocked();
+        }).catch(function () {});
+      }
+      function alertModal(title, bodyHtml) {
+        openModal("<h3>" + esc(title) + "</h3><div class='m-sub'>" + bodyHtml + "</div>" +
+          '<div class="modal-actions"><button class="btn primary" id="mOkOnly" type="button">Mengerti</button></div>');
+        $("mOkOnly").addEventListener("click", closeModal);
+      }
+      /* Catat satu penolakan bukti bayar untuk nomor pembeli pesanan ini,
+         lalu hitung total penolakannya dari store_proof_rejections. Bila
+         totalnya sudah 2, nomor itu otomatis masuk store_blocked_buyers
+         (auto_blocked=true, alasan "Bukti bayar ditolak 2x") dan pemilik
+         diberi tahu lewat modal. Nomor pemilik sendiri tidak pernah
+         dicatat (lihat catatan pengecualian di atas). */
+      function recordProofRejection(o) {
+        if (!sb || !o) return Promise.resolve(false);
+        var key = orderPhoneKey(o);
+        if (!key) return Promise.resolve(false);
+        if (isOwnerPhoneKey(key)) return Promise.resolve(false);
+        return sb.from("store_proof_rejections").insert({ phone: key, order_no: o.no || "", reason: "Bukti bayar ditolak pemilik" }).then(function (ins) {
+          if (ins.error) { toast("Gagal mencatat penolakan bukti: " + ins.error.message, "err"); return false; }
+          return sb.from("store_proof_rejections").select("id", { count: "exact", head: true }).eq("phone", key).then(function (cnt) {
+            var total = (!cnt.error && typeof cnt.count === "number") ? cnt.count : 0;
+            if (total < 2 || blockedRowByKey(key)) return false;
+            return sb.from("store_blocked_buyers").insert({ phone: key, reason: "Bukti bayar ditolak 2x", auto_blocked: true, blocked_by: "sistem" }).then(function (bins) {
+              if (bins.error) { toast("Gagal memblokir otomatis nomor " + key + ": " + bins.error.message, "err"); return false; }
+              return loadBlocked().then(function () {
+                alertModal("Nomor otomatis diblokir 🚫", "Bukti bayar dari nomor <b>" + esc(key) + "</b> sudah ditolak <b>2 kali</b>, jadi nomor itu <b>otomatis diblokir</b> dan tidak bisa memesan lagi di toko. Kamu bisa membukanya lagi dari tab <b>Diblokir</b>.");
+                renderOrders(); renderDashboard();
+                return true;
+              });
+            });
+          });
+        }).catch(function (e) { toast("Gagal mencatat penolakan bukti: " + (e && e.message ? e.message : e), "err"); return false; });
+      }
+      function renderBlocked() {
+        var listEl = $("blockedList"), noteEl = $("blockedCountNote");
+        if (!listEl) return;
+        if (!S.booted || !S.blockedLoaded) { listEl.innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat daftar blokir…</div>'; if (noteEl) noteEl.textContent = "Memuat daftar blokir…"; return; }
+        var list = (S.blockedBuyers || []).slice().sort(function (a, b) { return String(b.blocked_at || "").localeCompare(String(a.blocked_at || "")); });
+        if (noteEl) noteEl.textContent = list.length ? (list.length + " nomor sedang diblokir · yang terbaru diblokir tampil paling atas.") : "";
+        if (!list.length) {
+          listEl.innerHTML = '<div class="empty-box"><b>Belum ada nomor yang diblokir</b>Nomor masuk ke sini otomatis bila bukti bayarnya ditolak 2 kali, atau bila kamu blokir manual lewat form di atas.</div>';
+          return;
+        }
+        listEl.innerHTML = list.map(function (b) {
+          var when = b.blocked_at ? Date.parse(b.blocked_at) : NaN;
+          return '<article class="blocked-card">' +
+            '<div class="blocked-top"><span class="blocked-phone">' + esc(b.phone || "-") + "</span>" +
+            (b.auto_blocked ? '<span class="chip block-auto">Otomatis</span>' : '<span class="chip block-manual">Manual</span>') +
+            (isOwnerPhoneKey(normPhoneKey(b.phone)) ? '<span class="chip pay-menunggu">Nomor kamu sendiri</span>' : "") +
+            '<span style="margin-left:auto"><button class="btn small" type="button" data-unblock="' + esc(b.phone || "") + '">Buka Blokir</button></span></div>' +
+            '<div class="blocked-meta"><b>Alasan:</b> ' + esc(b.reason || "—") + "<br /><b>Diblokir:</b> " + (isNaN(when) ? "–" : esc(fmtDateTime(when))) + "</div>" +
+            "</article>";
+        }).join("");
+        listEl.querySelectorAll("[data-unblock]").forEach(function (btn) {
+          btn.addEventListener("click", function () { openUnblockConfirm(btn.getAttribute("data-unblock")); });
+        });
+      }
+      function openUnblockConfirm(phone) {
+        var row = null;
+        (S.blockedBuyers || []).forEach(function (b) { if (b.phone === phone) row = b; });
+        if (!row) return;
+        var extra = row.auto_blocked ? " Riwayat penolakan buktinya juga dihapus, jadi nomor ini mulai dari nol lagi." : "";
+        confirmModal("Buka blokir nomor ini?", "Nomor <b>" + esc(row.phone) + "</b> bisa memesan lagi di toko." + extra, "Ya, Buka Blokir", "primary", function (btn) {
+          btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
+          sb.from("store_blocked_buyers").delete().eq("phone", row.phone).then(function (res) {
+            if (res.error) throw res.error;
+            if (row.auto_blocked) return sb.from("store_proof_rejections").delete().eq("phone", normPhoneKey(row.phone));
+            return null;
+          }).then(function () {
+            closeModal();
+            toast("Blokir nomor " + row.phone + " dibuka.", "ok");
+            return loadBlocked();
+          }).then(function () { renderOrders(); renderDashboard(); })
+            .catch(function (e) { closeModal(); toast("Gagal membuka blokir: " + (e && e.message ? e.message : e), "err"); });
+        });
+      }
+      function doManualBlock(key, reason) {
+        return sb.from("store_blocked_buyers").insert({ phone: key, reason: reason || "Diblokir manual oleh pemilik", auto_blocked: false, blocked_by: "pemilik" }).then(function (res) {
+          if (res.error) throw res.error;
+          draftClear("blockform");
+          var bp = $("blockPhone"), br = $("blockReason");
+          if (bp) bp.value = ""; if (br) br.value = "";
+          toast("Nomor " + key + " diblokir.", "ok");
+          return loadBlocked();
+        }).then(function () { renderOrders(); renderDashboard(); })
+          .catch(function (e) { toast("Gagal memblokir nomor: " + (e && e.message ? e.message : e), "err"); });
+      }
+      function submitManualBlock() {
+        var bp = $("blockPhone"), br = $("blockReason");
+        var key = normPhoneKey(bp ? bp.value : "");
+        var reason = br ? br.value.trim() : "";
+        if (!key) { toast("Nomor WhatsApp tidak valid — isi nomor yang benar (minimal 9 angka).", "err"); if (bp) bp.focus(); return; }
+        if (blockedRowByKey(key)) { toast("Nomor " + key + " sudah ada di daftar blokir.", "err"); return; }
+        if (isOwnerPhoneKey(key)) {
+          confirmModal("Ini nomor WhatsApp kamu sendiri", "Nomor <b>" + esc(key) + "</b> adalah nomor WhatsApp toko/pemilik yang tersimpan di Pengaturan. Memblokirnya berarti <b>nomor kamu sendiri</b> tidak bisa memesan di toko — termasuk untuk pesanan tes/contoh dari HP-mu. Yakin tetap diblokir?", "Tetap Blokir", "danger", function (btn) {
+            btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
+            doManualBlock(key, reason).then(function () { closeModal(); });
+          });
+          return;
+        }
+        var btn = $("blockSubmitBtn");
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…'; }
+        doManualBlock(key, reason).then(function () {
+          if (btn) { btn.disabled = false; btn.textContent = "Blokir Nomor"; }
+        });
+      }
 
       /* ================= TAHAP 7: DAFTAR PEMBELI =================
          Daftar terbentuk otomatis dari pesanan yang masuk (S.orders, tidak
@@ -4268,10 +4476,16 @@
           return;
         }
         if (act === "pay-reject") {
-          confirmModal("Tolak bukti pembayaran?", "Bukti pembayaran pesanan <b>" + esc(o.no) + "</b> akan <b>dihapus</b> dan status bayar kembali ke <b>Belum Bayar</b>, supaya pembeli bisa upload bukti yang benar.", "Ya, Tolak Bukti", "danger", function (btn) {
+          var rejKey = orderPhoneKey(o);
+          var rejNote = (rejKey && isOwnerPhoneKey(rejKey))
+            ? "<br /><br />Ini pesanan dari <b>nomor WhatsApp kamu sendiri</b> (pesanan tes/contoh) — penolakan ini <b>tidak dicatat</b> dan nomor kamu <b>tidak pernah</b> diblokir otomatis."
+            : (rejKey && blockedRowByKey(rejKey)
+              ? "<br /><br />Nomor pembeli ini <b>sudah diblokir</b> — penolakan tetap dicatat seperti biasa."
+              : "<br /><br />Penolakan ini <b>dicatat</b>: bila bukti bayar nomor ini ditolak sampai <b>2 kali</b>, nomor itu <b>otomatis diblokir</b>.");
+          confirmModal("Tolak bukti pembayaran?", "Bukti pembayaran pesanan <b>" + esc(o.no) + "</b> akan <b>dihapus</b> dan status bayar kembali ke <b>Belum Bayar</b>, supaya pembeli bisa upload bukti yang benar." + rejNote, "Ya, Tolak Bukti", "danger", function (btn) {
             btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
             o.payStatus = "Belum Bayar"; o.proof = ""; o.proofName = "";
-            saveOrder(o).then(function () { closeModal(); toast("Bukti ditolak — pesanan " + o.no + " kembali Belum Bayar.", "ok"); rerenderOrderViews(); })
+            saveOrder(o).then(function () { closeModal(); toast("Bukti ditolak — pesanan " + o.no + " kembali Belum Bayar.", "ok"); rerenderOrderViews(); recordProofRejection(o); })
               .catch(function () { closeModal(); rerenderOrderViews(); });
           });
           return;
@@ -5815,6 +6029,26 @@
         $("addManualOrderBtn").addEventListener("click", function () { openOrderForm(null); });
         var buyerSearchEl = $("buyerSearch");
         if (buyerSearchEl) buyerSearchEl.addEventListener("input", function () { saveFiltersDraft(); if (!S.openBuyerKey) renderBuyers(); });
+        /* Form blokir manual — isian tersimpan sebagai draf di perangkat
+           (aturan draf form pemilik) dan hanya hilang bila dihapus manual
+           atau blokirnya berhasil disimpan. */
+        var blockFormEl = $("blockForm");
+        if (blockFormEl) {
+          var bd = draftLoad("blockform");
+          if (bd) {
+            if (bd.phone) $("blockPhone").value = bd.phone;
+            if (bd.reason) $("blockReason").value = bd.reason;
+          }
+          var saveBlockDraft = function () { draftSave("blockform", { phone: $("blockPhone").value, reason: $("blockReason").value }); };
+          $("blockPhone").addEventListener("input", saveBlockDraft);
+          $("blockReason").addEventListener("input", saveBlockDraft);
+          blockFormEl.addEventListener("submit", function (e) { e.preventDefault(); submitManualBlock(); });
+          $("blockDraftClearBtn").addEventListener("click", function () {
+            $("blockPhone").value = ""; $("blockReason").value = "";
+            draftClear("blockform");
+            toast("Isian form blokir dihapus.", "ok");
+          });
+        }
         document.querySelectorAll("#arsipTabSeg button").forEach(function (b) {
           b.addEventListener("click", function () {
             S.arsipTab = b.getAttribute("data-atab");
