@@ -283,6 +283,8 @@
       .oc-buyer{margin-top:7px;font-weight:600}
       .oc-buyer span{color:var(--ink-2);font-weight:500}
       .oc-pkg{margin-top:9px;font-size:12.5px;font-weight:800;color:var(--navy);background:var(--navy-soft);border:1px solid var(--line);border-radius:8px;padding:5px 9px;display:inline-block}
+      .oc-note{margin-top:9px;background:#fdfaf0;border:1px solid #e9dcb4;border-radius:10px;padding:9px 11px;font-size:13.5px;overflow-wrap:anywhere;white-space:pre-line}
+      .oc-note b{color:var(--navy)}
       .oc-items{margin:9px 0 0;padding:0;list-style:none}
       .oc-items li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}
       .oc-items li:first-child{border-top:0}
@@ -730,9 +732,9 @@
             <button type="button" data-otab="pembatalan">Pembatalan <span class="otab-count" id="otabCountPembatalan">0</span></button>
           </div>
           <div class="seg" id="orderKindSeg" role="tablist" aria-label="Jenis pesanan">
-            <button type="button" data-kind="semua" class="active">Semua <span class="kind-count" id="kindCountSemua">0</span></button>
-            <button type="button" data-kind="jasa">Jasa Online <span class="kind-count" id="kindCountJasa">0</span></button>
+            <button type="button" data-kind="jasa" class="active">Jasa Online <span class="kind-count" id="kindCountJasa">0</span></button>
             <button type="button" data-kind="thrifting">Thrifting <span class="kind-count" id="kindCountThrifting">0</span></button>
+            <button type="button" data-kind="finish">Finish</button>
           </div>
           <div class="filter-row">
             <div class="field">
@@ -1158,7 +1160,7 @@
         products: [], orders: [], chat: [], settings: null,
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
         threads: [], threadSeen: {}, seenLoaded: false, seenRemoteJson: null, userMeta: null, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
-        openOrders: {}, orderKind: "semua", orderTab: "aktif", orderPage: 1,
+        openOrders: {}, orderKind: "jasa", orderTab: "aktif", orderPage: 1,
         reportMonth: "", reportGran: "hari",
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
@@ -1497,7 +1499,7 @@
         if (["hari", "minggu", "bulan"].indexOf(st.reportGran) >= 0) S.reportGran = st.reportGran;
         if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
         if (typeof st.prodSub === "string" && st.prodSub) S.prodSub = st.prodSub;
-        if (["semua", "jasa", "thrifting"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
+        if (["jasa", "thrifting", "finish"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
         if (st.orderTab === "aktif" || st.orderTab === "proses" || st.orderTab === "selesai" || st.orderTab === "pembatalan") S.orderTab = st.orderTab;
         if (typeof st.orderPage === "number" && st.orderPage >= 1) S.orderPage = Math.floor(st.orderPage);
         if (Array.isArray(st.openOrders)) {
@@ -2649,18 +2651,19 @@
       function isMixedOrder(o) { var k = orderKinds(o); return k.jasa && k.thrifting; }
       /* Hitungan Subtotal / Ongkir / Total yang mengikuti filter jenis
          (S.orderKind) di tab Kelola Pesanan. Bila filter tidak aktif
-         (applyFilter false) atau filter "semua", hitungannya persis
-         seperti sebelumnya: subtotal seluruh pesanan, ongkir tampil
-         bila ada thrifting, total = total pesanan. Bila filter
-         "thrifting" aktif: subtotal hanya dari barang thrifting,
-         ongkir tetap tampil, total = subtotal thrifting + ongkir.
-         Bila filter "jasa" aktif: subtotal hanya dari barang jasa,
-         tanpa ongkir, total = subtotal jasa. */
+         (applyFilter false) atau filter "finish" aktif, hitungannya
+         adalah hitungan SATU PAKET UTUH: subtotal seluruh pesanan,
+         ongkir tampil bila ada thrifting, total = total pesanan —
+         karena Finish menampilkan pesanan selesai sebagai satu paket
+         lengkap. Bila filter "thrifting" aktif: subtotal hanya dari
+         barang thrifting, ongkir tetap tampil, total = subtotal
+         thrifting + ongkir. Bila filter "jasa" aktif: subtotal hanya
+         dari barang jasa, tanpa ongkir, total = subtotal jasa. */
       function orderTotalsForKind(o, applyFilter) {
         var fullSubtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
         var fullOngkir = Number(o.ongkir) || 0;
         var kinds = orderKinds(o);
-        if (!applyFilter || !S.orderKind || S.orderKind === "semua") {
+        if (!applyFilter || !S.orderKind || S.orderKind === "semua" || S.orderKind === "finish") {
           return { subtotal: fullSubtotal, ongkir: fullOngkir, showOngkir: !!kinds.thrifting, total: Number(o.total) || 0 };
         }
         var kind = S.orderKind;
@@ -2773,7 +2776,7 @@
            indeks asli barang (idx) tetap dipakai untuk data-pstat
            supaya perubahan status proses mengenai barang yang benar. */
         var entries = (o.items || []).map(function (it, idx) { return { it: it, idx: idx }; }).filter(function (e) {
-          return !S.orderKind || S.orderKind === "semua" || itemKindOf(e.it, o) === S.orderKind;
+          return !S.orderKind || S.orderKind === "semua" || S.orderKind === "finish" || itemKindOf(e.it, o) === S.orderKind;
         });
         return entries.map(function (e) {
           var it = e.it, idx = e.idx;
@@ -2797,25 +2800,39 @@
         var isNew = !!S.unseen[o.id] && o.status !== "Dibatalkan";
         var kinds = orderKinds(o);
         var mixed = kinds.jasa && kinds.thrifting;
+        var isFinish = grouped && S.orderKind === "finish";
         /* Kartu ringkas (tab Selesai): hanya nomor pesanan + nama pembeli,
            tanpa daftar barang dan rincian — daftar barang & detail lengkap
-           baru tampil begitu kartunya dibuka (Detail & Kelola). */
-        var slim = !!summaryOnly && !S.openOrders[o.id];
+           baru tampil begitu kartunya dibuka (Detail & Kelola).
+           Pengecualian: filter Finish TIDAK ringkas — pesanan selesai
+           tampil sebagai satu paket lengkap (semua barang + catatan),
+           supaya catatannya langsung bisa dilihat & diakses. */
+        var slim = !!summaryOnly && !isFinish && !S.openOrders[o.id];
         /* Filter jenis (di daftar Pesanan): di dalam kartu hanya barang
            jenis yang dipilih yang ditampilkan — mis. filter Thrifting
-           hanya menampilkan barang thrifting di paket itu. Rincian
-           Subtotal / Ongkir / Total di kartu dan di detail yang dibuka
-           mengikuti filter yang sama (lihat orderTotalsForKind). */
+           hanya menampilkan barang thrifting di paket itu. Filter Finish
+           menampilkan SEMUA barang dalam paket (jasa + thrifting utuh).
+           Rincian Subtotal / Ongkir / Total di kartu dan di detail yang
+           dibuka mengikuti filter yang sama (lihat orderTotalsForKind). */
         var cardItems = (o.items || []).filter(function (it) {
-          return !grouped || S.orderKind === "semua" || itemKindOf(it, o) === S.orderKind;
+          return !grouped || S.orderKind === "semua" || S.orderKind === "finish" || itemKindOf(it, o) === S.orderKind;
         });
         /* Saat filter jenis aktif, kelompok barang yang tampil di kartu
            diberi label nomor pesanannya (kode TB) — supaya langsung jelas
            barang-barang ini satu paket / satu pesanan dengan nomor yang
            sama, bukan barang lepas dari pesanan lain. */
         var pkgLabel = (grouped && S.orderKind !== "semua" && cardItems.length)
-          ? '<div class="oc-pkg">📦 Paket ' + esc(o.no || "-") + " — " + (S.orderKind === "thrifting" ? "Thrifting" : "Jasa Online") + "</div>"
+          ? '<div class="oc-pkg">📦 Paket ' + esc(o.no || "-") + " — " + (S.orderKind === "finish" ? "Finish · 1 Paket Lengkap (Selesai)" : (S.orderKind === "thrifting" ? "Thrifting" : "Jasa Online")) + "</div>"
           : "";
+        /* Catatan pesanan pada tampilan Finish: catatan pembeli (sudah
+           dibersihkan dari ringkasan Data Undangan, sama seperti di
+           detail) tampil langsung di kartu paket selesai ini. */
+        var finishNote = "";
+        if (isFinish) {
+          var fnTxt = "";
+          try { fnTxt = cleanBuyerNote(o.note, orderInvForms(o)); } catch (e) { fnTxt = String(o.note || ""); }
+          finishNote = '<div class="oc-note"><b>Catatan pesanan:</b> ' + esc(fnTxt ? fnTxt : "Tidak ada catatan tertulis pada pesanan ini.") + "</div>";
+        }
         var items = cardItems.map(function (it) {
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
           var img = orderItemImg(it);
@@ -2831,7 +2848,7 @@
           '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
           (grouped ? "" : '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>") +
           (slim ? "" : blockedBannerHtml(o) + pkgLabel +
-          '<ul class="oc-items">' + items + "</ul>" + totals +
+          '<ul class="oc-items">' + items + "</ul>" + totals + finishNote +
           (o.status === "Dibatalkan" ? '<div class="oc-cancel"><b>Alasan pembatalan:</b> ' + esc(o.cancelReason || "Tidak ada alasan tertulis") + "</div>" : "") +
           '<div class="oc-chips">' + payChip(o.payStatus) + statusChip(o) + countdownChip(o) +
           (orderBlockedRow(o) ? '<span class="chip blocked">🚫 Nomor Diblokir</span>' : "") +
@@ -3010,7 +3027,7 @@
            kembali ke kartu pesanan di atas. */
         var kinds = orderKinds(o);
         var waItemNames = (o.items || []).filter(function (it) {
-          return isWaOrderItem(it) && (!S.orderKind || S.orderKind === "semua" || itemKindOf(it, o) === S.orderKind);
+          return isWaOrderItem(it) && (!S.orderKind || S.orderKind === "semua" || S.orderKind === "finish" || itemKindOf(it, o) === S.orderKind);
         }).map(function (it) { return it.name || "Item"; });
         h += '<div class="detail-block"><h4>Isi Pesanan</h4>' +
           (kinds.jasa && kinds.thrifting ? '<p style="margin-bottom:4px">Pesanan <b>1 paket</b> — berisi <b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
@@ -3226,16 +3243,26 @@
         var stage = $("orderStageFilter").value;
         var q = ($("orderSearch").value || "").toLowerCase().trim();
         var wantTab = (S.orderTab === "proses" || S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : "aktif";
+        var isFinish = kind === "finish";
         return S.orders.filter(function (o) {
-          if (orderTabOf(o) !== wantTab) return false;
-          if (kind !== "semua" && !orderKinds(o)[kind]) return false;
+          /* Filter Finish: menampilkan pesanan yang sudah selesai SEMUA
+             (definisi isOrderSelesai yang sama dengan tab Selesai) dari
+             tab mana pun yang sedang terbuka — tiap pesanan tampil
+             sebagai satu paket utuh beserta catatannya. Filter Jasa
+             Online / Thrifting tetap di dalam tab yang sedang dibuka
+             dan hanya pesanan yang berisi jenis itu. */
+          if (isFinish) { if (!isOrderSelesai(o)) return false; }
+          else {
+            if (orderTabOf(o) !== wantTab) return false;
+            if ((kind === "jasa" || kind === "thrifting") && !orderKinds(o)[kind]) return false;
+          }
           if (stage === "menunggu") { if (o.payStatus !== "Menunggu Verifikasi") return false; }
           else if (stage === "refund") { if (o.refundReq !== "Diminta") return false; }
           else if (stage === "lewat") { if (!isOverdue(o)) return false; }
           else if (stage === "Selesai") { if (!isOrderSelesai(o)) return false; }
           else if (stage !== "semua") { if (o.status !== stage) return false; }
           if (q) {
-            var hay = ((o.no || "") + " " + (o.name || "") + " " + ((o.addrParts && o.addrParts.hp) || "") + " " + (o.cancelReason || "")).toLowerCase();
+            var hay = ((o.no || "") + " " + (o.name || "") + " " + ((o.addrParts && o.addrParts.hp) || "") + " " + (o.cancelReason || "") + " " + (o.note || "")).toLowerCase();
             if (hay.indexOf(q) < 0) return false;
           }
           return true;
@@ -3260,29 +3287,27 @@
         });
         updateKindCounts();
       }
-      /* Hitungan filter jenis (Semua / Jasa Online / Thrifting): jumlah
+      /* Hitungan filter jenis (Jasa Online / Thrifting): jumlah
          BARANG per jenis di dalam paket-paket pesanan pada tab yang sedang
          dibuka — jadi pemilik langsung tahu di tab ini ada berapa barang
          jasa dan berapa barang thrifting. Pesanan tanpa daftar barang
-         dihitung 1 mengikuti jenis pesanannya. */
+         dihitung 1 mengikuti jenis pesanannya. Tombol Finish tidak pakai
+         angka — isinya paket-paket pesanan yang sudah selesai semua. */
       function updateKindCounts() {
         var wantTab = (S.orderTab === "proses" || S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : "aktif";
-        var nSemua = 0, nJasa = 0, nThrift = 0;
+        var nJasa = 0, nThrift = 0;
         S.orders.forEach(function (o) {
           if (orderTabOf(o) !== wantTab) return;
           var items = o.items || [];
           if (items.length) {
             items.forEach(function (it) {
-              nSemua++;
               if (itemKindOf(it, o) === "thrifting") nThrift++; else nJasa++;
             });
           } else {
-            nSemua++;
             if (orderKinds(o).thrifting) nThrift++; else nJasa++;
           }
         });
-        var ks = $("kindCountSemua"), kj = $("kindCountJasa"), kt = $("kindCountThrifting");
-        if (ks) ks.textContent = nSemua;
+        var kj = $("kindCountJasa"), kt = $("kindCountThrifting");
         if (kj) kj.textContent = nJasa;
         if (kt) kt.textContent = nThrift;
       }
@@ -3332,11 +3357,15 @@
         S.orderTab = orderTabOf(o);
         var list = filteredOrders();
         if (list.indexOf(o) < 0) {
-          S.orderKind = "semua";
+          /* Longgarkan filter jenis ke tampilan yang pasti memuat pesanan
+             ini: pesanan selesai lewat Finish (paket utuh), pesanan lain
+             lewat jenis pertamanya (Jasa Online bila ada jasa, selain
+             itu Thrifting). */
+          S.orderKind = isOrderSelesai(o) ? "finish" : (orderKinds(o).jasa ? "jasa" : "thrifting");
           $("orderStageFilter").value = "semua";
           $("orderSearch").value = "";
           document.querySelectorAll("#orderKindSeg button").forEach(function (b) {
-            b.classList.toggle("active", b.getAttribute("data-kind") === "semua");
+            b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
           });
           list = filteredOrders();
         }
@@ -3397,7 +3426,9 @@
         if (!S.booted && !S.ordersFromCache) { $("ordersList").innerHTML = '<div class="loading-box"><span class="spin dark"></span> Memuat pesanan…</div>'; renderOrdersPager(0, 1, 0, 0); return; }
         var list = filteredOrders();
         if (!list.length) {
-          if (S.orderTab === "pembatalan") {
+          if (S.orderKind === "finish") {
+            $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan selesai di Finish</b>Pesanan yang sudah selesai semua — statusnya Selesai, atau semua barang di dalamnya sudah ditandai selesai — akan tampil di sini sebagai satu paket lengkap beserta catatannya.</div>';
+          } else if (S.orderTab === "pembatalan") {
             $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan dibatalkan</b>Pesanan yang dibatalkan pembeli akan tampil di sini beserta alasan pembatalannya.</div>';
           } else if (S.orderTab === "selesai") {
             $("ordersList").innerHTML = '<div class="empty-box"><b>Belum ada pesanan selesai</b>Pesanan yang sudah Selesai akan tampil di sini — termasuk yang semua barangnya sudah ditandai selesai, karena status pesanannya naik otomatis mengikuti barangnya. Pesanan yang Dibatalkan ada di tab Pembatalan.</div>';
@@ -6489,6 +6520,10 @@
             b.classList.add("active");
             S.orderKind = b.getAttribute("data-kind");
             S.orderPage = 1;
+            /* Masuk Finish = mulai bersih: filter tahap kembali ke Semua
+               tahap, supaya pilihan tahap sebelumnya tidak membuat daftar
+               paket selesai tampak kosong. */
+            if (S.orderKind === "finish") $("orderStageFilter").value = "semua";
             saveViewState();
             renderOrders();
           });
