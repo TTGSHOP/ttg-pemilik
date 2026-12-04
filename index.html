@@ -1610,18 +1610,37 @@
       /* ================= NOTIFIKASI PUSH (OneSignal, khusus pemilik) ================= */
       var ONESIGNAL_APP_ID = "9366d33b-882f-40b9-8ddd-704c8affbc02";
       var oneSignalReady = false;
+      var oneSignalStage = "";
+      var oneSignalDone = false;
+      var oneSignalTimer = null;
 
       function initOneSignal() {
         if (!window.OneSignalDeferred || !ONESIGNAL_APP_ID) { updateNotifStatus("belum-dikonfigurasi"); return; }
+        oneSignalStage = "Memuat SDK OneSignal…";
+        updateNotifStatus("tahap-sdk");
+        oneSignalDone = false;
+        if (oneSignalTimer) { clearTimeout(oneSignalTimer); oneSignalTimer = null; }
+        oneSignalTimer = setTimeout(function () {
+          if (oneSignalDone) return;
+          updateNotifStatus("timeout:" + oneSignalStage);
+        }, 20000);
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
-            await OneSignal.init({
+            oneSignalStage = "Mendaftarkan service worker…";
+            updateNotifStatus("tahap-sw");
+            await new Promise(function (res) { setTimeout(res, 0); });
+            var initPromise = OneSignal.init({
               appId: ONESIGNAL_APP_ID,
               serviceWorkerPath: "ttg-pemilik/OneSignalSDKWorker.js",
               serviceWorkerParam: { scope: "/ttg-pemilik/" },
               promptOptions: { slidedown: { prompts: [{ type: "push", autoPrompt: false }] } },
               welcomeNotification: { title: "TTG Pemilik", message: "Notifikasi pesanan & chat sudah aktif." }
             });
+            oneSignalStage = "Menghubungkan ke OneSignal…";
+            updateNotifStatus("tahap-hubung");
+            await initPromise;
+            oneSignalDone = true;
+            if (oneSignalTimer) { clearTimeout(oneSignalTimer); oneSignalTimer = null; }
             oneSignalReady = true;
             if (OneSignal.User.PushSubscription.optedIn) {
               await OneSignal.login("ttg-owner");
@@ -1629,7 +1648,12 @@
             }
             OneSignal.User.PushSubscription.addEventListener("change", function () { updateNotifStatus(); });
             updateNotifStatus();
-          } catch (e) { updateNotifStatus("gagal"); }
+          } catch (e) {
+            oneSignalDone = true;
+            if (oneSignalTimer) { clearTimeout(oneSignalTimer); oneSignalTimer = null; }
+            var msg = (e && e.message) ? e.message : String(e);
+            updateNotifStatus("gagal:" + msg);
+          }
         });
       }
 
@@ -1661,6 +1685,11 @@
         if (!el) return;
         if (force === "belum-dikonfigurasi") { el.textContent = "Belum dikonfigurasi (App ID belum diisi)"; return; }
         if (force === "gagal") { el.textContent = "Gagal memuat OneSignal (cek koneksi / App ID)"; return; }
+        if (force === "tahap-sdk") { el.textContent = "Memuat SDK OneSignal…"; return; }
+        if (force === "tahap-sw") { el.textContent = "Mendaftarkan service worker…"; return; }
+        if (force === "tahap-hubung") { el.textContent = "Menghubungkan ke OneSignal…"; return; }
+        if (force && force.indexOf("gagal:") === 0) { el.textContent = "Gagal: " + force.slice(6); return; }
+        if (force && force.indexOf("timeout:") === 0) { el.textContent = "Waktu habis pada tahap: " + force.slice(8); return; }
         if (!window.OneSignal || !oneSignalReady) { el.textContent = "Memeriksa…"; return; }
         window.OneSignalDeferred.push(function (OneSignal) {
           var native = OneSignal.Notifications.permissionNative;
