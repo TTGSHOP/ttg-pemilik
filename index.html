@@ -58,6 +58,10 @@
       };
       window.__supabaseReady = window.__loadSupabase();
     </script>
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <script>
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+    </script>
     <script>
       /* Posisi tampilan terakhir dibaca SEKARANG — sebelum tampilan pertama digambar —
          supaya hasil refresh langsung membuka posisi tersimpan, bukan posisi awal. */
@@ -1490,6 +1494,14 @@
             <button class="btn gold" type="button" id="installBtn2">Instal aplikasi</button>
             <p class="hint" style="font-size:12.5px;color:var(--ink-3);margin-top:9px">Kalau tombol instal tidak memunculkan jendela pemasangan: buka menu ⋮ di browser, lalu pilih “Instal aplikasi” atau “Tambahkan ke Layar Utama”.</p>
           </div>
+
+          <div class="panel" id="notifPanel">
+            <h3>Notifikasi</h3>
+            <p class="muted">Terima notifikasi di HP ini saat ada pesanan baru atau chat pembeli baru, meski aplikasi pemilik sedang tertutup.</p>
+            <p>Status: <b id="notifStatus">Memeriksa…</b></p>
+            <button type="button" class="btn" id="notifBtn">Aktifkan Notifikasi</button>
+            <p class="muted" id="notifHint" style="display:none">Izin notifikasi pernah ditolak di browser ini. Aktifkan lewat pengaturan situs browser (ikon gembok di address bar → Notifikasi → Izinkan), lalu buka lagi aplikasi ini.</p>
+          </div>
         </section>
       </main>
     </div>
@@ -1594,6 +1606,78 @@
         return false;
       }
       initSupabaseClient();
+
+      /* ================= NOTIFIKASI PUSH (OneSignal, khusus pemilik) ================= */
+      var ONESIGNAL_APP_ID = "9366d33b-882f-40b9-8ddd-704c8affbc02";
+      var oneSignalReady = false;
+
+      function initOneSignal() {
+        if (!window.OneSignalDeferred || !ONESIGNAL_APP_ID) { updateNotifStatus("belum-dikonfigurasi"); return; }
+        window.OneSignalDeferred.push(async function (OneSignal) {
+          try {
+            await OneSignal.init({
+              appId: ONESIGNAL_APP_ID,
+              serviceWorkerPath: "ttg-pemilik/OneSignalSDKWorker.js",
+              serviceWorkerParam: { scope: "/ttg-pemilik/" },
+              promptOptions: { slidedown: { prompts: [{ type: "push", autoPrompt: false }] } },
+              welcomeNotification: { title: "TTG Pemilik", message: "Notifikasi pesanan & chat sudah aktif." }
+            });
+            oneSignalReady = true;
+            if (OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.login("ttg-owner");
+              OneSignal.User.addTag("role", "owner");
+            }
+            OneSignal.User.PushSubscription.addEventListener("change", function () { updateNotifStatus(); });
+            updateNotifStatus();
+          } catch (e) { updateNotifStatus("gagal"); }
+        });
+      }
+
+      async function onNotifBtnClick() {
+        var btn = document.getElementById("notifBtn");
+        if (!window.OneSignal || !oneSignalReady) return;
+        if (btn) btn.disabled = true;
+        try {
+          await window.OneSignalDeferred.push(async function (OneSignal) {
+            if (OneSignal.User.PushSubscription.optedIn) {
+              OneSignal.User.PushSubscription.optOut();
+            } else {
+              var granted = await OneSignal.Notifications.requestPermission();
+              if (granted) {
+                await OneSignal.login("ttg-owner");
+                OneSignal.User.addTag("role", "owner");
+              }
+            }
+          });
+        } catch (e) {}
+        if (btn) btn.disabled = false;
+        updateNotifStatus();
+      }
+
+      function updateNotifStatus(force) {
+        var el = document.getElementById("notifStatus");
+        var btn = document.getElementById("notifBtn");
+        var hint = document.getElementById("notifHint");
+        if (!el) return;
+        if (force === "belum-dikonfigurasi") { el.textContent = "Belum dikonfigurasi (App ID belum diisi)"; return; }
+        if (force === "gagal") { el.textContent = "Gagal memuat OneSignal (cek koneksi / App ID)"; return; }
+        if (!window.OneSignal || !oneSignalReady) { el.textContent = "Memeriksa…"; return; }
+        window.OneSignalDeferred.push(function (OneSignal) {
+          var native = OneSignal.Notifications.permissionNative;
+          var optedIn = OneSignal.User.PushSubscription.optedIn;
+          if (hint) hint.style.display = (native === "denied") ? "block" : "none";
+          if (native === "denied") {
+            el.textContent = "Ditolak di browser ini";
+            if (btn) { btn.textContent = "Aktifkan Notifikasi"; btn.disabled = true; }
+          } else if (optedIn) {
+            el.textContent = "Aktif di HP ini";
+            if (btn) { btn.textContent = "Nonaktifkan Notifikasi"; btn.disabled = false; }
+          } else {
+            el.textContent = "Belum aktif";
+            if (btn) { btn.textContent = "Aktifkan Notifikasi"; btn.disabled = false; }
+          }
+        });
+      }
 
       /* ================= STATE ================= */
       var S = {
@@ -2444,6 +2528,9 @@
         });
         startPolling();
         startRealtime();
+        /* Notifikasi push OneSignal hanya disiapkan sesudah pemilik terverifikasi masuk
+           (enterApp hanya dipanggil guardSession) — tidak pernah di layar login. */
+        initOneSignal();
       }
       function exitApp() {
         S.user = null; S.booted = false; S.ordersFromCache = false;
@@ -8350,6 +8437,8 @@
         /* Instal & viewer */
         $("installBtnTop").addEventListener("click", tryInstall);
         $("installBtn2").addEventListener("click", tryInstall);
+        var notifBtn = document.getElementById("notifBtn");
+        if (notifBtn) notifBtn.addEventListener("click", onNotifBtnClick);
         $("imgViewerClose").addEventListener("click", function () { $("imgViewer").classList.add("hidden"); });
         $("imgViewer").addEventListener("click", function (e) { if (e.target === this) this.classList.add("hidden"); });
       }
