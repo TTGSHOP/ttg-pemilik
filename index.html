@@ -2410,7 +2410,12 @@
       }
       function kindChip(o) {
         if (typeof isMixedOrder === "function" && isMixedOrder(o)) {
-          return '<span class="chip kind-mix">📦 1 Paket — Jasa Online + Thrifting</span>';
+          /* Campuran berisi lebih dari 2 barang = "1 Paket"; campuran
+             1–2 barang tampil biasa tanpa label "Paket" (lihat
+             isPaketOrder). */
+          return (typeof isPaketOrder === "function" && isPaketOrder(o))
+            ? '<span class="chip kind-mix">📦 1 Paket — Jasa Online + Thrifting</span>'
+            : '<span class="chip kind-mix">Jasa Online + Thrifting</span>';
         }
         return o.kind === "thrifting"
           ? '<span class="chip kind-thrift">🛍️ Thrifting</span>'
@@ -2649,6 +2654,18 @@
         return { jasa: hasJasa, thrifting: hasThrift };
       }
       function isMixedOrder(o) { var k = orderKinds(o); return k.jasa && k.thrifting; }
+      /* ================= ATURAN LABEL "PAKET" =================
+         Label "Paket" (chip "1 Paket — …", label kelompok "Paket TB-…",
+         sebutan "1 paket" di detail) HANYA dipakai untuk SATU pesanan
+         yang isinya lebih dari 2 barang (3 barang atau lebih). Jumlah
+         barang dihitung per baris item di dalam pesanan itu sendiri —
+         sama seperti hitungan filter jenis di updateKindCounts.
+         Pesanan berisi 1–2 barang tampil sebagai pesanan biasa tanpa
+         label "Paket". Aturan ini murni per pesanan (per nomor TB):
+         pesanan terpisah dari pembeli yang sama TIDAK pernah digabung
+         dan tidak mendapat label "Paket" hanya karena pembelinya sama. */
+      function orderItemCount(o) { return ((o && o.items) || []).length; }
+      function isPaketOrder(o) { return orderItemCount(o) > 2; }
       /* Hitungan Subtotal / Ongkir / Total yang mengikuti filter jenis
          (S.orderKind) di tab Kelola Pesanan. Bila filter tidak aktif
          (applyFilter false) atau filter "finish" aktif, hitungannya
@@ -2820,8 +2837,11 @@
         /* Saat filter jenis aktif, kelompok barang yang tampil di kartu
            diberi label nomor pesanannya (kode TB) — supaya langsung jelas
            barang-barang ini satu paket / satu pesanan dengan nomor yang
-           sama, bukan barang lepas dari pesanan lain. */
-        var pkgLabel = (grouped && S.orderKind !== "semua" && cardItems.length)
+           sama, bukan barang lepas dari pesanan lain. Label "Paket" ini
+           hanya tampil bila pesanan itu sendiri berisi lebih dari 2
+           barang (lihat isPaketOrder); pesanan 1–2 barang tampil biasa
+           tanpa label "Paket". */
+        var pkgLabel = (grouped && S.orderKind !== "semua" && cardItems.length && isPaketOrder(o))
           ? '<div class="oc-pkg">📦 Paket ' + esc(o.no || "-") + " — " + (S.orderKind === "finish" ? "Finish · 1 Paket Lengkap (Selesai)" : (S.orderKind === "thrifting" ? "Thrifting" : "Jasa Online")) + "</div>"
           : "";
         /* Catatan pesanan pada tampilan Finish: catatan pembeli (sudah
@@ -3030,7 +3050,7 @@
           return isWaOrderItem(it) && (!S.orderKind || S.orderKind === "semua" || S.orderKind === "finish" || itemKindOf(it, o) === S.orderKind);
         }).map(function (it) { return it.name || "Item"; });
         h += '<div class="detail-block"><h4>Isi Pesanan</h4>' +
-          (kinds.jasa && kinds.thrifting ? '<p style="margin-bottom:4px">Pesanan <b>1 paket</b> — berisi <b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
+          (kinds.jasa && kinds.thrifting ? '<p style="margin-bottom:4px">' + (isPaketOrder(o) ? 'Pesanan <b>1 paket</b> — berisi ' : 'Pesanan ini berisi ') + '<b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
           '<ul class="oc-items">' + orderItemsListHtml(o) + "</ul>" +
           orderTotalsHtml(o, true) +
           (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
@@ -5368,7 +5388,7 @@
         }
 
         var kindHtml = isEdit
-          ? '<div class="field"><label>Jenis pesanan</label><p style="margin:0">' + (kind === "campuran" ? '<span class="chip kind-mix">📦 1 Paket — Jasa Online + Thrifting</span>' : (kind === "thrifting" ? '<span class="chip kind-thrift">Thrifting</span>' : '<span class="chip kind-jasa">Jasa Online</span>')) + ' <span style="font-size:12.5px;color:var(--ink-3)">— jenis pesanan tidak bisa diubah</span></p></div>'
+          ? '<div class="field"><label>Jenis pesanan</label><p style="margin:0">' + (kind === "campuran" ? ((typeof isPaketOrder === "function" && isPaketOrder(existing)) ? '<span class="chip kind-mix">📦 1 Paket — Jasa Online + Thrifting</span>' : '<span class="chip kind-mix">Jasa Online + Thrifting</span>') : (kind === "thrifting" ? '<span class="chip kind-thrift">Thrifting</span>' : '<span class="chip kind-jasa">Jasa Online</span>')) + ' <span style="font-size:12.5px;color:var(--ink-3)">— jenis pesanan tidak bisa diubah</span></p></div>'
           : '<div class="field"><label>Jenis pesanan</label><div class="seg" id="moKindSeg" style="margin-bottom:6px">' +
             '<button type="button" data-mkind="jasa"' + (kind === "jasa" ? ' class="active"' : "") + '>Jasa Online</button>' +
             '<button type="button" data-mkind="thrifting"' + (kind === "thrifting" ? ' class="active"' : "") + '>Thrifting</button></div>' +
