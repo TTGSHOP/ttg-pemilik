@@ -647,9 +647,9 @@
         <div class="tabbar-in">
           <button class="tab active" data-view="dashboard" type="button">Dashboard</button>
           <button class="tab" data-view="orders" type="button">Pesanan<span class="bdg hidden" id="bdgOrders">0</span></button>
+          <button class="tab" data-view="laporan" type="button">Laporan</button>
           <button class="tab" data-view="pembeli" type="button">Pembeli</button>
           <button class="tab" data-view="diblokir" type="button">Diblokir<span class="bdg hidden" id="bdgBlocked">0</span></button>
-          <button class="tab" data-view="laporan" type="button">Laporan</button>
           <button class="tab" data-view="products" type="button">Produk</button>
           <button class="tab" data-view="chat" type="button">Live Chat<span class="bdg hidden" id="bdgChat">0</span></button>
           <button class="tab" data-view="konsinyasi" type="button">Konsinyasi<span class="bdg hidden" id="bdgKonsinyasi">0</span></button>
@@ -3318,7 +3318,14 @@
       }
 
       /* ================= AKSI PESANAN ================= */
-      function rerenderOrderViews() { renderDashboard(); renderOrders(); if (typeof renderBuyers === "function") renderBuyers(); if (typeof renderArsip === "function") renderArsip(); updateBadges(); saveOrdersCache(); }
+      /* Render ulang semua tampilan yang dipengaruhi perubahan pesanan —
+         termasuk Laporan: begitu sebuah pesanan selesai (semua barangnya
+         ditandai Selesai, atau statusnya diubah jadi Selesai), pesanan itu
+         di saat yang sama hilang dari tab Aktif, muncul di tab Selesai,
+         DAN langsung masuk daftar Pesanan Selesai + hitungan Laporan,
+         tanpa menunggu pemilik membuka tab Laporan atau memuat ulang
+         halaman. */
+      function rerenderOrderViews() { renderDashboard(); renderOrders(); if (typeof renderReport === "function") renderReport(); if (typeof renderBuyers === "function") renderBuyers(); if (typeof renderArsip === "function") renderArsip(); updateBadges(); saveOrdersCache(); }
 
       /* ================= DAFTAR BLOKIR =================
          Nomor pembeli dikenal dari nomor WhatsApp-nya, dinormalkan ke
