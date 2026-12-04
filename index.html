@@ -1160,7 +1160,7 @@
         products: [], orders: [], chat: [], settings: null,
         unseen: {}, knownOrderIds: {}, knownChatIds: {}, unseenChat: 0,
         threads: [], threadSeen: {}, seenLoaded: false, seenRemoteJson: null, userMeta: null, openThreadId: null, openThread: null, openMsgs: [], threadsLoaded: false,
-        openOrders: {}, orderKind: "jasa", orderTab: "aktif", orderPage: 1,
+        openOrders: {}, openDone: {}, orderKind: "semua", orderTab: "aktif", orderPage: 1,
         reportMonth: "", reportGran: "hari",
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
@@ -1499,8 +1499,13 @@
         if (["hari", "minggu", "bulan"].indexOf(st.reportGran) >= 0) S.reportGran = st.reportGran;
         if (st.prodKind === "jasa" || st.prodKind === "thrifting") S.prodKind = st.prodKind;
         if (typeof st.prodSub === "string" && st.prodSub) S.prodSub = st.prodSub;
-        if (["jasa", "thrifting", "finish"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
-        if (st.orderTab === "aktif" || st.orderTab === "proses" || st.orderTab === "selesai" || st.orderTab === "pembatalan") S.orderTab = st.orderTab;
+        if (["jasa", "thrifting", "finish", "semua"].indexOf(st.orderKind) >= 0) S.orderKind = st.orderKind;
+        if (st.orderTab === "aktif" || st.orderTab === "proses" || st.orderTab === "selesai" || st.orderTab === "pembatalan" || st.orderTab === "semua") S.orderTab = st.orderTab;
+        /* Baris tab & baris filter jenis adalah SATU kelompok: hanya satu
+           tombol boleh aktif dalam satu waktu. Bila posisi tersimpan masih
+           memuat tab dan filter jenis bersamaan (dari versi sebelumnya),
+           tab yang dipertahankan dan filter jenis dinetralkan. */
+        if (S.orderTab !== "semua" && S.orderKind !== "semua") S.orderKind = "semua";
         if (typeof st.orderPage === "number" && st.orderPage >= 1) S.orderPage = Math.floor(st.orderPage);
         if (Array.isArray(st.openOrders)) {
           S.openOrders = {};
@@ -1958,7 +1963,7 @@
       function exitApp() {
         S.user = null; S.booted = false; S.ordersFromCache = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
-        S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.orderTab = "aktif"; S.orderPage = 1;
+        S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.openDone = {}; S.orderTab = "aktif"; S.orderPage = 1;
         S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
         S.blockedBuyers = []; S.blockedLoaded = false;
         S.konsStatus = {}; S.konsDetailCache = {}; S.konsFetching = {}; S.openKonsId = null; S.konsStatusRemoteJson = null;
@@ -2818,6 +2823,15 @@
         var kinds = orderKinds(o);
         var mixed = kinds.jasa && kinds.thrifting;
         var isFinish = grouped && S.orderKind === "finish";
+        /* Status terbuka kartu ini. Di tab Selesai (summaryOnly) status
+           terbukanya dibaca dari S.openDone — kumpulan terpisah yang HANYA
+           terisi saat pemilik mengetuk "Detail & Kelola" di tab Selesai itu
+           sendiri, dan tidak ikut tersimpan antar sesi. Status terbuka lama
+           di S.openOrders (detail pernah dibuka saat pesanan masih diproses
+           di tab lain, lalu menetap di perangkat) TIDAK membuat kartu di
+           tab Selesai tampil panjang — di tab ini kartu selalu mulai
+           ringkas, apa pun filter jenis yang sedang aktif. */
+        var isOpen = !!summaryOnly ? !!S.openDone[o.id] : !!S.openOrders[o.id];
         /* Kartu ringkas: hanya nomor pesanan + nama pembeli, tanpa
            daftar barang, rincian harga, dan label paket — daftar barang
            & detail lengkap (semua barang, subtotal/ongkir/total,
@@ -2825,7 +2839,7 @@
            Berlaku di tab Selesai (summaryOnly) DAN di filter Finish:
            kartu Finish juga ringkas seperti ini, supaya daftar pesanan
            selesai enak dilihat dan tidak panjang. */
-        var slim = (!!summaryOnly || isFinish) && !S.openOrders[o.id];
+        var slim = (!!summaryOnly || isFinish) && !isOpen;
         /* Filter jenis (di daftar Pesanan): di dalam kartu hanya barang
            jenis yang dipilih yang ditampilkan — mis. filter Thrifting
            hanya menampilkan barang thrifting di paket itu. Filter Finish
@@ -2863,24 +2877,33 @@
             : '<span class="it-thumb" aria-hidden="true"></span>';
           return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + (mixed ? kindTagHtml(it, o) : "") + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
+        /* Tampilan filter jenis tunggal (Jasa Online / Thrifting) hanya
+           berisi detail jenis itu saja: chip jenis menyebut jenis yang
+           sedang difilter saja (bukan "Jasa Online + Thrifting"), dan
+           chip status pesanan — label tab seperti "Selesai" — tidak ikut
+           tampil di tampilan filter jenis. */
+        var kindOnly = !!grouped && (S.orderKind === "jasa" || S.orderKind === "thrifting");
+        var chipHtml = kindOnly
+          ? (S.orderKind === "thrifting" ? '<span class="chip kind-thrift">🛍️ Thrifting</span>' : '<span class="chip kind-jasa">🧾 Jasa Online</span>')
+          : kindChip(o);
         var totals = orderTotalsHtml(o, !!grouped);
         var html = '<article class="order-card' + (isNew ? " is-new" : "") + '" data-oid="' + o.id + '">' +
           '<div class="oc-top"><span class="oc-no">' + esc(o.no || "-") + "</span>" +
-          (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + (slim && isFinish ? "" : kindChip(o)) +
+          (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + (slim && isFinish ? "" : chipHtml) +
           '<span class="oc-time">' + esc(fmtDateTime(o.created)) + "</span></div>" +
           (grouped ? "" : '<div class="oc-buyer">' + esc(o.name || "Pembeli") + (o.addrParts && o.addrParts.hp ? ' <span>· ' + esc(o.addrParts.hp) + "</span>" : "") + "</div>") +
           (slim ? "" : blockedBannerHtml(o) + pkgLabel +
           '<ul class="oc-items">' + items + "</ul>" + totals + finishNote +
           (o.status === "Dibatalkan" ? '<div class="oc-cancel"><b>Alasan pembatalan:</b> ' + esc(o.cancelReason || "Tidak ada alasan tertulis") + "</div>" : "") +
-          '<div class="oc-chips">' + payChip(o.payStatus) + statusChip(o) + countdownChip(o) +
+          '<div class="oc-chips">' + payChip(o.payStatus) + (kindOnly ? "" : statusChip(o)) + countdownChip(o) +
           (orderBlockedRow(o) ? '<span class="chip blocked">🚫 Nomor Diblokir</span>' : "") +
           (o.refundReq === "Diminta" ? '<span class="chip pay-belum">↩️ Minta Refund</span>' : "") +
           (o.revisionPending ? '<span class="chip pay-menunggu">✏️ Ada Revisi</span>' : "") +
           "</div>") +
-          '<div class="oc-actions"><button class="btn small" type="button" data-act="toggle">' + (S.openOrders[o.id] ? "Tutup Detail" : "Detail & Kelola") + "</button>" +
+          '<div class="oc-actions"><button class="btn small" type="button" data-act="toggle">' + (isOpen ? "Tutup Detail" : "Detail & Kelola") + "</button>" +
           (o.addrParts && o.addrParts.hp ? '<a class="btn small" target="_blank" rel="noopener" href="https://wa.me/' + esc(String(o.addrParts.hp).replace(/[^0-9]/g, "").replace(/^0/, "62")) + '">Chat WA Pembeli</a>' : "") +
           "</div>";
-        if (S.openOrders[o.id] && !compact) html += orderDetailHtml(o);
+        if (isOpen && !compact) html += orderDetailHtml(o);
         html += "</article>";
         return html;
       }
@@ -3264,18 +3287,25 @@
         var kind = S.orderKind;
         var stage = $("orderStageFilter").value;
         var q = ($("orderSearch").value || "").toLowerCase().trim();
-        var wantTab = (S.orderTab === "proses" || S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : "aktif";
+        /* Baris tab & baris filter jenis adalah SATU kelompok — hanya
+           satu tombol aktif dalam satu waktu, jadi salah satu selalu
+           netral: wantTab null berarti tab netral (filter jenis sedang
+           aktif; semua status tampil), dan filter jenis "semua" berarti
+           filter jenis netral (tab sedang aktif; semua jenis tampil). */
+        var wantTab = (S.orderTab === "aktif" || S.orderTab === "proses" || S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : null;
         var isFinish = kind === "finish";
         return S.orders.filter(function (o) {
           /* Filter Finish: menampilkan pesanan yang sudah selesai SEMUA
-             (definisi isOrderSelesai yang sama dengan tab Selesai) dari
-             tab mana pun yang sedang terbuka — tiap pesanan tampil
-             sebagai satu paket utuh beserta catatannya. Filter Jasa
-             Online / Thrifting tetap di dalam tab yang sedang dibuka
-             dan hanya pesanan yang berisi jenis itu. */
+             (definisi isOrderSelesai yang sama dengan tab Selesai) —
+             tiap pesanan tampil sebagai satu paket utuh beserta
+             catatannya. Filter Jasa Online / Thrifting menampilkan
+             pesanan berisi jenis itu dari SEMUA status (tab netral);
+             tab pesanan menampilkan status itu dari SEMUA jenis
+             (filter jenis netral). Tampilan hanya mengikuti satu
+             tombol yang aktif itu saja. */
           if (isFinish) { if (!isOrderSelesai(o)) return false; }
           else {
-            if (orderTabOf(o) !== wantTab) return false;
+            if (wantTab && orderTabOf(o) !== wantTab) return false;
             if ((kind === "jasa" || kind === "thrifting") && !orderKinds(o)[kind]) return false;
           }
           if (stage === "menunggu") { if (o.payStatus !== "Menunggu Verifikasi") return false; }
@@ -3311,15 +3341,16 @@
       }
       /* Hitungan filter jenis (Jasa Online / Thrifting): jumlah
          BARANG per jenis di dalam paket-paket pesanan pada tab yang sedang
-         dibuka — jadi pemilik langsung tahu di tab ini ada berapa barang
+         dibuka — atau dari semua status bila tab sedang netral (filter
+         jenis yang aktif) — jadi pemilik langsung tahu ada berapa barang
          jasa dan berapa barang thrifting. Pesanan tanpa daftar barang
          dihitung 1 mengikuti jenis pesanannya. Tombol Finish tidak pakai
          angka — isinya paket-paket pesanan yang sudah selesai semua. */
       function updateKindCounts() {
-        var wantTab = (S.orderTab === "proses" || S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : "aktif";
+        var wantTab = (S.orderTab === "aktif" || S.orderTab === "proses" || S.orderTab === "selesai" || S.orderTab === "pembatalan") ? S.orderTab : null;
         var nJasa = 0, nThrift = 0;
         S.orders.forEach(function (o) {
-          if (orderTabOf(o) !== wantTab) return;
+          if (wantTab && orderTabOf(o) !== wantTab) return;
           var items = o.items || [];
           if (items.length) {
             items.forEach(function (it) {
@@ -3376,19 +3407,21 @@
          Dipakai saat pesanan dibuka dari Dashboard atau dipulihkan saat refresh. */
       function ensureOrderVisible(o) {
         if (!o) return;
+        /* Tab tujuan pesanan ini yang dipilih; filter jenis ikut netral
+           (baris tab & baris filter jenis satu kelompok — hanya satu
+           tombol aktif) dan tombol-tombol jenis diselaraskan (tidak ada
+           yang aktif). */
         S.orderTab = orderTabOf(o);
+        S.orderKind = "semua";
+        document.querySelectorAll("#orderKindSeg button").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
+        });
         var list = filteredOrders();
         if (list.indexOf(o) < 0) {
-          /* Longgarkan filter jenis ke tampilan yang pasti memuat pesanan
-             ini: pesanan selesai lewat Finish (paket utuh), pesanan lain
-             lewat jenis pertamanya (Jasa Online bila ada jasa, selain
-             itu Thrifting). */
-          S.orderKind = isOrderSelesai(o) ? "finish" : (orderKinds(o).jasa ? "jasa" : "thrifting");
+          /* Masih tersembunyi oleh filter tahap / pencarian: longgarkan
+             keduanya supaya pesanan ini pasti tampil di tabnya. */
           $("orderStageFilter").value = "semua";
           $("orderSearch").value = "";
-          document.querySelectorAll("#orderKindSeg button").forEach(function (b) {
-            b.classList.toggle("active", b.getAttribute("data-kind") === S.orderKind);
-          });
           list = filteredOrders();
         }
         var idx = list.indexOf(o);
@@ -3766,6 +3799,7 @@
             S.openOrders[o.id] = true;
             if (S.unseen[o.id]) delete S.unseen[o.id];
             ensureOrderVisible(o);
+            if (S.orderTab === "selesai") S.openDone[o.id] = true;
             saveViewState();
             switchView("orders");
             renderOrders(); renderDashboard(); updateBadges();
@@ -4913,6 +4947,7 @@
             S.openOrders[o.id] = true;
             if (S.unseen[o.id]) delete S.unseen[o.id];
             ensureOrderVisible(o);
+            if (S.orderTab === "selesai") S.openDone[o.id] = true;
             saveViewState();
             switchView("orders");
             renderOrders(); renderDashboard(); updateBadges();
@@ -4922,8 +4957,16 @@
             }, 40);
             return;
           }
-          S.openOrders[o.id] = !S.openOrders[o.id];
-          if (S.openOrders[o.id] && S.unseen[o.id]) { delete S.unseen[o.id]; }
+          if (S.orderTab === "selesai") {
+            /* Di tab Selesai, buka/tutup detail memakai S.openDone —
+               status terbuka khusus tab itu (lihat orderCardHtml), bukan
+               status terbuka umum yang menetap antar sesi. */
+            S.openDone[o.id] = !S.openDone[o.id];
+            if (S.openDone[o.id] && S.unseen[o.id]) { delete S.unseen[o.id]; }
+          } else {
+            S.openOrders[o.id] = !S.openOrders[o.id];
+            if (S.openOrders[o.id] && S.unseen[o.id]) { delete S.unseen[o.id]; }
+          }
           saveViewState();
           rerenderOrderViews();
           return;
@@ -5303,6 +5346,7 @@
               S.orders = S.orders.filter(function (x) { return String(x.id) !== String(o.id); });
               if (!archivedOrderById(o.id)) S.archivedOrders.unshift(o);
               delete S.openOrders[o.id];
+              delete S.openDone[o.id];
               saveViewState();
               delete S.unseen[o.id];
               closeModal();
@@ -6529,6 +6573,15 @@
           b.addEventListener("click", function () {
             S.orderTab = b.getAttribute("data-otab");
             S.orderPage = 1;
+            /* Baris tab & baris filter jenis SATU kelompok: mengklik tab
+               menonaktifkan semua tombol filter jenis — filter jenis
+               netral (semua jenis tampil, tidak ada tombol jenis yang
+               aktif), tampilan hanya mengikuti tab yang diklik ini. */
+            S.orderKind = "semua";
+            document.querySelectorAll("#orderKindSeg button").forEach(function (x) { x.classList.remove("active"); });
+            /* Masuk tab Selesai = semua kartunya mulai ringkas lagi:
+               status terbuka khusus tab Selesai dikosongkan. */
+            if (S.orderTab === "selesai") S.openDone = {};
             /* Ganti tab = mulai bersih: filter tahap kembali ke Semua tahap,
                supaya pilihan tahap dari tab sebelah tidak membuat daftar tampak kosong */
             $("orderStageFilter").value = "semua";
@@ -6542,6 +6595,12 @@
             b.classList.add("active");
             S.orderKind = b.getAttribute("data-kind");
             S.orderPage = 1;
+            /* Baris tab & baris filter jenis SATU kelompok: mengklik
+               filter jenis menonaktifkan semua tombol tab — tab netral
+               (semua status tampil, tidak ada tombol tab yang aktif),
+               tampilan hanya mengikuti filter jenis yang diklik ini. */
+            S.orderTab = "semua";
+            document.querySelectorAll("#orderTabSeg button").forEach(function (x) { x.classList.remove("active"); });
             /* Masuk Finish = mulai bersih: filter tahap kembali ke Semua
                tahap, supaya pilihan tahap sebelumnya tidak membuat daftar
                paket selesai tampak kosong. */
