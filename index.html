@@ -79,6 +79,8 @@
         color-scheme: light;
         --navy:#0d2a47; --navy-2:#143d63; --navy-soft:#e8eef5;
         --gold:#b98a1c; --gold-strong:#9a720f; --gold-soft:#faf0d2;
+        --owner-bg:linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%);
+        --owner-font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
         --ink:#1c2733; --ink-2:#46586b; --ink-3:#71808f;
         --bg:#f2f5f8; --card:#ffffff; --line:#dde4ec;
         --green:#177245; --green-soft:#e2f3e9;
@@ -95,7 +97,7 @@
          dibaca. Pola geometris emas samar + watermark logo TTG emas besar
          dipasang sebagai lapisan dekor tetap di belakang konten
          (.bg-decor di bawah) — header navy dan kartu putih tidak berubah. */
-      body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background-color:#e9eff4;background-image:linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%);background-attachment:fixed;color:var(--ink);font-size:15px;line-height:1.5}
+      body{margin:0;font-family:var(--owner-font);background-color:#e9eff4;background-image:var(--owner-bg);background-attachment:fixed;color:var(--ink);font-size:15px;line-height:1.5}
       .bg-decor{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23b98a1c' stroke-opacity='0.10' stroke-width='1'%3E%3Cpath d='M28 4 L52 28 L28 52 L4 28 Z'/%3E%3Ccircle cx='28' cy='28' r='3'/%3E%3Cpath d='M0 0 L14 14 M56 0 L42 14 M0 56 L14 42 M56 56 L42 42'/%3E%3C/g%3E%3C/svg%3E");background-size:56px 56px}
       .bg-decor::after{content:"";position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:min(82vw,580px);aspect-ratio:1/1;background:url("assets/img-bed7b284ba05.png") center/contain no-repeat;opacity:.12}
       #loginView,#appView{position:relative;z-index:1}
@@ -552,7 +554,7 @@
          hanya layar penahan netral ini yang terlihat. Class dicabut SEKALI saja,
          setelah posisi tersimpan diterapkan ke DOM — jadi tidak ada tampilan awal
          yang sempat terlihat lalu berpindah. */
-      .boot-gate{position:fixed;inset:0;z-index:200;background-color:#e9eff4;background-image:linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--ink-2);font-weight:600;font-size:14px}
+      .boot-gate{position:fixed;inset:0;z-index:200;background-color:#e9eff4;background-image:var(--owner-bg);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--ink-2);font-weight:600;font-size:14px}
       body.booting .boot-gate{display:flex}
       body.booting #loginView,body.booting #appView{visibility:hidden}
     </style>
@@ -1000,7 +1002,7 @@
 
             <div class="panel">
               <h3>Tema &amp; Font</h3>
-              <p class="p-sub">Tema warna dan gaya huruf yang tampil di toko pembeli. Ketuk salah satu untuk memilih — pratinjaunya langsung berubah — lalu ketuk “Simpan Semua Pengaturan” di bawah supaya berlaku.</p>
+              <p class="p-sub">Tema warna dan gaya huruf yang tampil di toko pembeli dan di aplikasi pemilik ini. Ketuk salah satu untuk memilih — pratinjaunya langsung berubah — lalu ketuk “Simpan Semua Pengaturan” di bawah supaya berlaku.</p>
               <div class="field">
                 <label>Tema warna toko</label>
                 <div id="themeOptions" class="tf-grid"></div>
@@ -1701,8 +1703,64 @@
           font_id: f.id, font_name: f.name, font_family: f.family, font_stack: f.stack
         };
       }
+      /* ---------- Tema pemilik (tema yang sama seperti toko pembeli) ----------
+         Tema yang dipilih pemilik (store_settings.theme_font) juga diterapkan
+         ke seluruh tampilan aplikasi pemilik ini: HANYA warna dan font yang
+         berubah — posisi, tata letak, dan isi tetap sama persis. Pemetaan:
+         primary→--navy, primary2→--navy-2, accent→--gold,
+         accentStrong→--gold-strong, soft→--navy-soft, accentSoft→--gold-soft,
+         bg→--owner-bg (latar body & layar penahan), font_stack→--owner-font.
+         Bila theme_font null/tidak ada, semua timpaan dicabut dan tampilan
+         kembali persis seperti semula (nilai bawaan di :root). */
+      function ensureOwnerThemeFontLoaded(family) {
+        if (!family || typeof family !== "string") return;
+        var known = { "Plus Jakarta Sans": 1, "Poppins": 1, "Nunito": 1, "Manrope": 1, "Lora": 1 };
+        if (known[family]) return; /* sudah dimuat oleh <link> Google Fonts di <head> */
+        var href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(family).replace(/%20/g, "+") + ":wght@400;500;600;700;800&display=swap";
+        var link = document.getElementById("ownerThemeFontLink");
+        if (link) { if (link.getAttribute("href") !== href) link.setAttribute("href", href); return; }
+        link = document.createElement("link");
+        link.id = "ownerThemeFontLink"; link.rel = "stylesheet"; link.href = href;
+        (document.head || document.documentElement).appendChild(link);
+      }
+      function ownerThemeColor(key, fallback) {
+        var tf = (typeof S !== "undefined" && S && S.settings && S.settings.themeFontRaw && typeof S.settings.themeFontRaw === "object") ? S.settings.themeFontRaw : null;
+        var c = (tf && tf.colors && typeof tf.colors === "object") ? tf.colors : null;
+        return (c && typeof c[key] === "string" && c[key]) ? c[key] : fallback;
+      }
+      function applyOwnerTheme() {
+        var root = document.documentElement;
+        var tf = (typeof S !== "undefined" && S && S.settings && S.settings.themeFontRaw && typeof S.settings.themeFontRaw === "object") ? S.settings.themeFontRaw : null;
+        var colors = (tf && tf.colors && typeof tf.colors === "object") ? tf.colors : null;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (!tf || !colors) {
+          root.style.removeProperty("--navy");
+          root.style.removeProperty("--navy-2");
+          root.style.removeProperty("--gold");
+          root.style.removeProperty("--gold-strong");
+          root.style.removeProperty("--navy-soft");
+          root.style.removeProperty("--gold-soft");
+          root.style.removeProperty("--owner-bg");
+          root.style.removeProperty("--owner-font");
+          if (meta) meta.setAttribute("content", "#0d2a47");
+          return;
+        }
+        if (typeof colors.primary === "string" && colors.primary) root.style.setProperty("--navy", colors.primary);
+        if (typeof colors.primary2 === "string" && colors.primary2) root.style.setProperty("--navy-2", colors.primary2);
+        if (typeof colors.accent === "string" && colors.accent) root.style.setProperty("--gold", colors.accent);
+        if (typeof colors.accentStrong === "string" && colors.accentStrong) root.style.setProperty("--gold-strong", colors.accentStrong);
+        if (typeof colors.soft === "string" && colors.soft) root.style.setProperty("--navy-soft", colors.soft);
+        if (typeof colors.accentSoft === "string" && colors.accentSoft) root.style.setProperty("--gold-soft", colors.accentSoft);
+        if (typeof colors.bg === "string" && colors.bg) root.style.setProperty("--owner-bg", colors.bg);
+        var family = (typeof tf.font_family === "string" && tf.font_family) ? tf.font_family : "";
+        var stack = (typeof tf.font_stack === "string" && tf.font_stack) ? tf.font_stack : "";
+        if (!stack && family) stack = '"' + family + '",system-ui,-apple-system,"Segoe UI",sans-serif';
+        if (family) ensureOwnerThemeFontLoaded(family);
+        if (stack) root.style.setProperty("--owner-font", stack);
+        if (meta && typeof colors.primary === "string" && colors.primary) meta.setAttribute("content", colors.primary);
+      }
       function applySettingsRow(r) {
-        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)), themeId: "navy-royale", fontId: "jakarta" };
+        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)), themeId: "navy-royale", fontId: "jakarta", themeFontRaw: null };
         if (!r) return st;
         if (typeof r.store_name === "string" && r.store_name) st.storeName = r.store_name;
         if (typeof r.store_desc === "string") st.storeDesc = r.store_desc;
@@ -1718,6 +1776,10 @@
         var tf = r.theme_font;
         if (typeof tf === "string") { try { tf = JSON.parse(tf); } catch (e) { tf = null; } }
         if (tf && typeof tf === "object") {
+          /* Paket tema mentah disimpan utuh (palet + font) supaya bisa
+             diterapkan ke tampilan pemilik lewat applyOwnerTheme(). Bila
+             theme_font null, themeFontRaw tetap null = tampilan bawaan. */
+          st.themeFontRaw = tf;
           if (typeof tf.theme_id === "string" && tf.theme_id) st.themeId = themeById(tf.theme_id).id;
           if (typeof tf.font_id === "string" && tf.font_id) st.fontId = fontById(tf.font_id).id;
         }
@@ -1827,6 +1889,7 @@
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         stopRealtime();
+        if (typeof applyOwnerTheme === "function") applyOwnerTheme();
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
         clearBootGate();
@@ -1861,6 +1924,7 @@
           else ingestOrders((ro.data || []).map(rowToOrder), first);
           if (!rs.error && rs.data) S.settings = applySettingsRow(rs.data);
           if (!S.settings) S.settings = applySettingsRow(null);
+          applyOwnerTheme();
           if (first) fillSettingsForm();
           $("hdrStoreName").textContent = S.settings.storeName || "TTG";
           S.booted = true;
@@ -4071,9 +4135,9 @@
           var bh = axisMax > 0 ? (d.value / axisMax) * plotH : 0;
           var y = padT + plotH - bh;
           s += "<title>" + esc(d.label + ": " + rp(d.value)) + "</title>";
-          if (d.value > 0) s += '<rect x="' + (cx - bw / 2) + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="4" fill="#143d63"><title>' + esc(d.label + ": " + rp(d.value)) + "</title></rect>";
+          if (d.value > 0) s += '<rect x="' + (cx - bw / 2) + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="4" fill="' + ownerThemeColor("primary2", "#143d63") + '"><title>' + esc(d.label + ": " + rp(d.value)) + "</title></rect>";
           else s += '<rect x="' + (cx - bw / 2) + '" y="' + (padT + plotH - 2) + '" width="' + bw + '" height="2" fill="#c9d4e0"><title>' + esc(d.label + ": " + rp(0)) + "</title></rect>";
-          if (showValues && d.value > 0) s += '<text x="' + cx + '" y="' + (y - 6) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0d2a47">' + esc(rpShort(d.value)) + "</text>";
+          if (showValues && d.value > 0) s += '<text x="' + cx + '" y="' + (y - 6) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + ownerThemeColor("primary", "#0d2a47") + '">' + esc(rpShort(d.value)) + "</text>";
           s += '<text x="' + cx + '" y="' + (padT + plotH + 19) + '" text-anchor="middle" font-size="11" fill="#46586b">' + esc(d.xLabel) + "</text>";
         });
         s += '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#b9c6d4" stroke-width="1.5"/>';
@@ -5560,6 +5624,7 @@
         st.welcomeImage = S.pendingWelcome != null ? S.pendingWelcome : (st.welcomeImage || "");
         st.themeId = themeById(S.pendingTheme || st.themeId || "navy-royale").id;
         st.fontId = fontById(S.pendingFont || st.fontId || "jakarta").id;
+        st.themeFontRaw = themeFontPayload(st.themeId, st.fontId);
         document.querySelectorAll("[data-rate]").forEach(function (inp) {
           var i = Number(inp.getAttribute("data-rate")), z = inp.getAttribute("data-zone");
           if (!st.shipRates[i].prices) st.shipRates[i].prices = {};
@@ -5574,8 +5639,11 @@
           btn.disabled = false; btn.textContent = "Simpan Semua Pengaturan";
           if (res.error) { toast("Gagal menyimpan pengaturan: " + res.error.message, "err"); return; }
           $("hdrStoreName").textContent = st.storeName;
+          /* Tema baru langsung berlaku di aplikasi pemilik ini juga —
+             tanpa perlu keluar-masuk aplikasi. */
+          applyOwnerTheme();
           draftClear("settings");
-          toast("Pengaturan tersimpan — toko pembeli langsung ikut berubah.", "ok");
+          toast("Pengaturan tersimpan — toko pembeli dan aplikasi ini langsung ikut berubah.", "ok");
         });
       }
       function defaultLogoDataURL() {
