@@ -4724,7 +4724,7 @@
       function waDeliveryBoxHtml(o, noChatBtn) {
         var phone = orderPhone(o);
         var h = '<div class="wa-deliv">' +
-          '<p class="wa-deliv-text" style="margin-top:0">Jasa di bawah ini akan diproses lewat WhatsApp, dan hasil dikirim lewat WhatsApp dan Riwayat.</p>';
+          '<p class="wa-deliv-text" style="margin-top:0">Jasa di bawah ini akan diproses melalui WhatsApp untuk informasi data yang nanti diminta oleh toko. Toko akan segera menghubungi, terima kasih.</p>';
         /* Ringkasan jasa yang dipesan, tampil di dalam kotak ini juga —
            supaya pemilik tahu persis jasa apa saja yang dipesan pembeli
            lewat jalur WhatsApp ini tanpa menggulir ke blok lain.
@@ -4762,7 +4762,7 @@
       function openWaDeliveryDialog(o, isRevision) {
         var phone = orderPhone(o);
         var waLink = phone ? "https://wa.me/" + phone.replace(/[^0-9]/g, "").replace(/^0/, "62") : "";
-        openModal("<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — jasa di bawah ini akan diproses lewat WhatsApp, dan hasil dikirim lewat WhatsApp dan Riwayat.</p>" +
+        openModal("<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — jasa di bawah ini akan diproses melalui WhatsApp untuk informasi data yang nanti diminta oleh toko. Toko akan segera menghubungi, terima kasih.</p>" +
           '<div class="modal-actions">' +
           (waLink ? '<a class="btn green" target="_blank" rel="noopener" href="' + esc(waLink) + '">Chat WA Pembeli</a>' : "") +
           '<button class="btn" id="mCancel" type="button">Batal</button>' +
@@ -4777,7 +4777,7 @@
           }
           saveOrder(o).then(function () {
             closeModal();
-            toast("Pesanan " + o.no + " ditandai Selesai — hasil dikirim lewat WhatsApp dan Riwayat.", "ok");
+            toast("Pesanan " + o.no + " ditandai Selesai.", "ok");
             rerenderOrderViews();
           }).catch(function (e) { closeModal(); toast("Gagal menyimpan: " + (e.message || e), "err"); rerenderOrderViews(); });
         });
