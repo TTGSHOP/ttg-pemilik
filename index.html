@@ -3222,10 +3222,15 @@
           "</div>";
 
         /* Edit isi pesanan (Tahap 6): ubah barang/jumlah/harga/ongkir/alamat/HP
-           tanpa menghapus pesanan — total dihitung ulang saat disimpan. */
-        h += '<div class="detail-block"><h4>Edit Isi Pesanan</h4>' +
-          "<p>Ubah barang, jumlah, harga, ongkir, alamat, atau nomor HP pembeli pada pesanan ini. Total harga dihitung ulang otomatis — pesanan tidak perlu dihapus.</p>" +
-          '<button class="btn small" type="button" data-act="edit" style="margin-top:9px">✏️ Edit Isi Pesanan</button></div>';
+           tanpa menghapus pesanan — total dihitung ulang saat disimpan.
+           Hanya tampil saat pesanan masih "Baru" (belum diproses); begitu
+           statusnya Diproses/Dikirim/Selesai/Dibatalkan blok ini disembunyikan
+           supaya isi pesanan yang sudah dikerjakan tidak diubah lagi. */
+        if (o.status === "Baru") {
+          h += '<div class="detail-block"><h4>Edit Isi Pesanan</h4>' +
+            "<p>Ubah barang, jumlah, harga, ongkir, alamat, atau nomor HP pembeli pada pesanan ini. Total harga dihitung ulang otomatis — pesanan tidak perlu dihapus.</p>" +
+            '<button class="btn small" type="button" data-act="edit" style="margin-top:9px">✏️ Edit Isi Pesanan</button></div>';
+        }
 
         h += "</div>";
         return h;
