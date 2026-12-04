@@ -12,7 +12,7 @@
     <title>TTG — Aplikasi Pemilik</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
       /* Library Supabase dimuat dari BEBERAPA gudang (CDN) secara berurutan.
          Dulu hanya dari jsDelivr saja — kalau gudang itu gagal dijangkau,
@@ -442,6 +442,27 @@
       .rate-card h4{margin:0 0 10px;color:var(--navy);font-size:15px}
       .rate-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
       @media (max-width:640px){.rate-grid{grid-template-columns:1fr}}
+      /* Panel Tema & Font */
+      .tf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+      .tf-card{border:1.5px solid var(--line);border-radius:12px;padding:12px;background:#fff;text-align:left;cursor:pointer;font:inherit;color:var(--ink);width:100%}
+      .tf-card:active{transform:scale(.98)}
+      .tf-card.selected{border-color:var(--navy);box-shadow:0 0 0 3px rgba(20,61,99,.16)}
+      .tf-swatches{display:flex;gap:6px;margin-bottom:9px}
+      .tf-swatch{width:26px;height:26px;border-radius:50%;border:1px solid rgba(0,0,0,.14);flex:none}
+      .tf-name{font-weight:700;font-size:14px;line-height:1.3}
+      .tf-desc{font-size:12px;color:var(--ink-3);margin-top:2px;line-height:1.4}
+      .tf-badge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.03em;background:var(--gold-soft);color:var(--gold-strong);border-radius:999px;padding:2px 8px;margin-top:7px;text-transform:uppercase}
+      .tf-sample{font-size:24px;line-height:1.2;margin-bottom:7px;color:var(--navy)}
+      .tf-sample small{display:block;font-size:13px;color:var(--ink-2);margin-top:3px}
+      .tf-preview{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+      .tf-preview-head{padding:13px 15px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px}
+      .tf-preview-head .tp-name{font-weight:800;font-size:16px}
+      .tf-preview-head .tp-btn{border:0;border-radius:8px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:700;color:#fff;cursor:default}
+      .tf-preview-body{padding:14px 15px}
+      .tf-preview-body .tp-title{font-weight:800;font-size:17px;margin:0 0 4px}
+      .tf-preview-body .tp-text{font-size:13.5px;margin:0 0 11px;opacity:.85}
+      .tf-preview-body .tp-price{font-weight:800;font-size:15px}
+      .tf-preview-body .tp-chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;margin-left:8px}
       .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
       @media (max-width:640px){.two-col{grid-template-columns:1fr}}
 
@@ -934,6 +955,23 @@
               <div id="ratesWrap"></div>
             </div>
 
+            <div class="panel">
+              <h3>Tema &amp; Font</h3>
+              <p class="p-sub">Tema warna dan gaya huruf yang tampil di toko pembeli. Ketuk salah satu untuk memilih — pratinjaunya langsung berubah — lalu ketuk “Simpan Semua Pengaturan” di bawah supaya berlaku.</p>
+              <div class="field">
+                <label>Tema warna toko</label>
+                <div id="themeOptions" class="tf-grid"></div>
+              </div>
+              <div class="field">
+                <label>Gaya font toko</label>
+                <div id="fontOptions" class="tf-grid"></div>
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label>Pratinjau tampilan toko pembeli</label>
+                <div id="tfPreview" class="tf-preview"></div>
+              </div>
+            </div>
+
             <button class="btn primary block" type="submit" id="settingsSaveBtn" style="margin-bottom:10px">Simpan Semua Pengaturan</button>
             <button class="btn block" type="button" id="settingsClearDraftBtn" style="margin-bottom:18px">Hapus Isian Form</button>
           </form>
@@ -1012,7 +1050,7 @@
         reportMonth: "", reportGran: "hari",
         prodKind: "jasa", prodSub: "semua",
         currentView: "dashboard",
-        pendingLogo: null, pendingWelcome: null, chatAttach: null,
+        pendingLogo: null, pendingWelcome: null, pendingTheme: null, pendingFont: null, chatAttach: null,
         pollTimer: null, cdTimer: null, ordersFromCache: false,
         /* Tahap 7 — Pembeli & Arsip */
         archivedOrders: [], archivedChats: [], openBuyerKey: null,
@@ -1103,7 +1141,9 @@
         draftSave("settings", {
           fields: fields, rates: rates, rateNotes: rateNotes,
           pendingLogo: (typeof S.pendingLogo === "string" ? S.pendingLogo : ""),
-          pendingWelcome: (typeof S.pendingWelcome === "string" ? S.pendingWelcome : "")
+          pendingWelcome: (typeof S.pendingWelcome === "string" ? S.pendingWelcome : ""),
+          pendingTheme: (typeof S.pendingTheme === "string" ? S.pendingTheme : ""),
+          pendingFont: (typeof S.pendingFont === "string" ? S.pendingFont : "")
         });
       }
       function applySettingsDraft() {
@@ -1121,6 +1161,9 @@
           if (lp) lp.src = d.pendingLogo ? imgURL(d.pendingLogo) : "assets/img-a83f25c87bb7.webp";
         }
         if (typeof d.pendingWelcome === "string") S.pendingWelcome = d.pendingWelcome;
+        if (typeof d.pendingTheme === "string" && d.pendingTheme) S.pendingTheme = themeById(d.pendingTheme).id;
+        if (typeof d.pendingFont === "string" && d.pendingFont) S.pendingFont = fontById(d.pendingFont).id;
+        if (typeof renderThemeFontOptions === "function") renderThemeFontOptions();
         if (d.rates && typeof d.rates === "object") {
           document.querySelectorAll("[data-rate]").forEach(function (inp) {
             var k = inp.getAttribute("data-rate") + ":" + inp.getAttribute("data-zone");
@@ -1560,8 +1603,53 @@
         m.from = (r.sender === "owner" || r.sender === "seller") ? "owner" : "buyer";
         return m;
       }
+      /* ---------- Tema & Font toko ----------
+         Pilihan tema warna dan gaya font untuk toko pembeli. Tersimpan di
+         kolom theme_font (jsonb) pada store_settings sebagai paket lengkap
+         (palet warna + tumpukan font), jadi toko pembeli tinggal membaca
+         dan menerapkannya tanpa perlu daftar tema sendiri. */
+      var STORE_THEMES = [
+        { id: "navy-gold", name: "Navy Gold", desc: "Biru navy & emas — tampilan toko saat ini.", isDefault: true,
+          colors: { primary: "#0d2a47", primary2: "#143d63", accent: "#b98a1c", accentStrong: "#9a720f", soft: "#e8eef5", accentSoft: "#faf0d2", bg: "linear-gradient(165deg,#fdf8e9 0%,#faf2da 24%,#eff3e9 48%,#ddeaf5 78%,#d2e5f5 100%)" } },
+        { id: "zamrud", name: "Zamrud Elegan", desc: "Hijau zamrud tua & emas sampanye — kalem dan mewah.",
+          colors: { primary: "#0a3527", primary2: "#12503c", accent: "#c9a24b", accentStrong: "#a8863a", soft: "#e6f0ea", accentSoft: "#f7efdb", bg: "linear-gradient(165deg,#fbf7ea 0%,#eef4e4 30%,#e2efe4 55%,#d3e8da 100%)" } },
+        { id: "marun", name: "Marun Klasik", desc: "Merah marun anggur & tembaga — hangat dan berkelas.",
+          colors: { primary: "#47101f", primary2: "#651a2d", accent: "#c98a5a", accentStrong: "#a96f42", soft: "#f6e9ec", accentSoft: "#f9ecdf", bg: "linear-gradient(165deg,#fdf3ec 0%,#f9e8e2 30%,#f3e0e4 60%,#eddbe2 100%)" } },
+        { id: "arang-toska", name: "Arang Toska", desc: "Abu arang modern & toska segar — tegas dan bersih.",
+          colors: { primary: "#1e242e", primary2: "#2f3947", accent: "#14957f", accentStrong: "#0f7a67", soft: "#e9edf1", accentSoft: "#ddf2ec", bg: "linear-gradient(165deg,#f4f6f5 0%,#e9efee 35%,#e0eae9 65%,#d5e5e2 100%)" } },
+        { id: "terakota", name: "Terakota Hangat", desc: "Cokelat terakota & oranye pasir — ramah dan membumi.",
+          colors: { primary: "#5f2d1c", primary2: "#7d3f27", accent: "#d98e4a", accentStrong: "#bd7433", soft: "#f7ece4", accentSoft: "#fbeed9", bg: "linear-gradient(165deg,#fdf6ec 0%,#faecd9 30%,#f6e2ca 60%,#efdbbd 100%)" } }
+      ];
+      var STORE_FONTS = [
+        { id: "jakarta", name: "Plus Jakarta Sans", desc: "Font toko saat ini — modern dan netral.", isDefault: true, family: "Plus Jakarta Sans",
+          stack: "\"Plus Jakarta Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif" },
+        { id: "poppins", name: "Poppins", desc: "Geometris dan bulat — terasa ramah dan kekinian.", family: "Poppins",
+          stack: "\"Poppins\",system-ui,-apple-system,\"Segoe UI\",sans-serif" },
+        { id: "nunito", name: "Nunito", desc: "Bulat lembut — nyaman dibaca, cocok untuk toko keluarga.", family: "Nunito",
+          stack: "\"Nunito\",system-ui,-apple-system,\"Segoe UI\",sans-serif" },
+        { id: "manrope", name: "Manrope", desc: "Bersih dan tegas — gaya startup modern.", family: "Manrope",
+          stack: "\"Manrope\",system-ui,-apple-system,\"Segoe UI\",sans-serif" },
+        { id: "lora", name: "Lora Serif", desc: "Serif elegan — kesan klasik premium seperti butik.", family: "Lora",
+          stack: "\"Lora\",Georgia,\"Times New Roman\",serif" }
+      ];
+      function themeById(id) {
+        for (var i = 0; i < STORE_THEMES.length; i++) if (STORE_THEMES[i].id === id) return STORE_THEMES[i];
+        return STORE_THEMES[0];
+      }
+      function fontById(id) {
+        for (var i = 0; i < STORE_FONTS.length; i++) if (STORE_FONTS[i].id === id) return STORE_FONTS[i];
+        return STORE_FONTS[0];
+      }
+      function themeFontPayload(themeId, fontId) {
+        var t = themeById(themeId), f = fontById(fontId);
+        return {
+          theme_id: t.id, theme_name: t.name,
+          colors: JSON.parse(JSON.stringify(t.colors)),
+          font_id: f.id, font_name: f.name, font_family: f.family, font_stack: f.stack
+        };
+      }
       function applySettingsRow(r) {
-        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)) };
+        var st = { storeName: "TTG", storeDesc: "", storeLogo: "", welcomeImage: "", wa: "", mandiriNo: "", mandiriName: "", danaNo: "", shipRates: JSON.parse(JSON.stringify(DEFAULT_RATES)), themeId: "navy-gold", fontId: "jakarta" };
         if (!r) return st;
         if (typeof r.store_name === "string" && r.store_name) st.storeName = r.store_name;
         if (typeof r.store_desc === "string") st.storeDesc = r.store_desc;
@@ -1574,6 +1662,12 @@
         }
         if (typeof r.dana === "string" && r.dana) st.danaNo = r.dana;
         if (Array.isArray(r.ship_rates) && r.ship_rates.length) st.shipRates = r.ship_rates;
+        var tf = r.theme_font;
+        if (typeof tf === "string") { try { tf = JSON.parse(tf); } catch (e) { tf = null; } }
+        if (tf && typeof tf === "object") {
+          if (typeof tf.theme_id === "string" && tf.theme_id) st.themeId = themeById(tf.theme_id).id;
+          if (typeof tf.font_id === "string" && tf.font_id) st.fontId = fontById(tf.font_id).id;
+        }
         return st;
       }
       function settingsToRow(st) {
@@ -1582,7 +1676,8 @@
           store_name: st.storeName || "TTG", store_desc: st.storeDesc || "", store_logo: st.storeLogo || "",
           welcome_image: st.welcomeImage || "",
           wa: st.wa || "", mandiri: JSON.stringify({ no: st.mandiriNo || "", name: st.mandiriName || "" }),
-          dana: st.danaNo || "", ship_rates: st.shipRates || [], owner_email: OWNER_EMAIL
+          dana: st.danaNo || "", ship_rates: st.shipRates || [], owner_email: OWNER_EMAIL,
+          theme_font: themeFontPayload(st.themeId, st.fontId)
         };
       }
 
@@ -5170,6 +5265,9 @@
         $("setLogoPreview").src = st.storeLogo ? imgURL(st.storeLogo) : "assets/img-a83f25c87bb7.webp";
         S.pendingWelcome = st.welcomeImage || "";
         updateWelcomePreview();
+        S.pendingTheme = st.themeId || "navy-gold";
+        S.pendingFont = st.fontId || "jakarta";
+        renderThemeFontOptions();
         renderRatesForm();
         /* Isian form pengaturan yang belum disimpan menimpa nilai server —
            draf yang diketik pemilik sebelum refresh tidak hilang. */
@@ -5186,6 +5284,47 @@
             '<div class="rate-grid">' + priceField("jabodetabek", "Jabodetabek (Rp)") + priceField("jawa", "Jawa (Rp)") + priceField("luarjawa", "Luar Jawa (Rp)") + "</div></div>";
         }).join("");
       }
+      function renderThemeFontOptions() {
+        var tWrap = $("themeOptions"), fWrap = $("fontOptions");
+        if (!tWrap || !fWrap) return;
+        var curT = S.pendingTheme || (S.settings ? S.settings.themeId : "navy-gold") || "navy-gold";
+        var curF = S.pendingFont || (S.settings ? S.settings.fontId : "jakarta") || "jakarta";
+        tWrap.innerHTML = STORE_THEMES.map(function (t) {
+          var c = t.colors;
+          return '<button type="button" class="tf-card' + (t.id === curT ? " selected" : "") + '" data-theme="' + t.id + '" aria-pressed="' + (t.id === curT) + '">' +
+            '<span class="tf-swatches"><span class="tf-swatch" style="background:' + c.primary + '"></span><span class="tf-swatch" style="background:' + c.primary2 + '"></span><span class="tf-swatch" style="background:' + c.accent + '"></span></span>' +
+            '<span class="tf-name">' + esc(t.name) + '</span>' +
+            '<span class="tf-desc" style="display:block">' + esc(t.desc) + '</span>' +
+            (t.isDefault ? '<span class="tf-badge">Bawaan</span>' : "") +
+            "</button>";
+        }).join("");
+        fWrap.innerHTML = STORE_FONTS.map(function (f) {
+          return '<button type="button" class="tf-card' + (f.id === curF ? " selected" : "") + '" data-font="' + f.id + '" aria-pressed="' + (f.id === curF) + '">' +
+            '<span class="tf-sample" style="font-family:' + f.stack + '">Aa<small style="font-family:' + f.stack + '">Belanja hemat 123</small></span>' +
+            '<span class="tf-name">' + esc(f.name) + '</span>' +
+            '<span class="tf-desc" style="display:block">' + esc(f.desc) + '</span>' +
+            (f.isDefault ? '<span class="tf-badge">Bawaan</span>' : "") +
+            "</button>";
+        }).join("");
+        updateThemeFontPreview();
+      }
+      function updateThemeFontPreview() {
+        var box = $("tfPreview"); if (!box) return;
+        var t = themeById(S.pendingTheme || (S.settings ? S.settings.themeId : "navy-gold"));
+        var f = fontById(S.pendingFont || (S.settings ? S.settings.fontId : "jakarta"));
+        var c = t.colors;
+        var nameEl = $("setStoreName");
+        var name = (nameEl && nameEl.value.trim()) || (S.settings && S.settings.storeName) || "TTG";
+        box.style.fontFamily = f.stack;
+        box.innerHTML =
+          '<div class="tf-preview-head" style="background:' + c.primary + '"><span class="tp-name">' + esc(name) + '</span><button type="button" class="tp-btn" style="background:' + c.accent + '" tabindex="-1">Checkout</button></div>' +
+          '<div class="tf-preview-body" style="background-image:' + c.bg + '">' +
+          '<p class="tp-title" style="color:' + c.primary + '">Undangan Online — Nikah Elegan</p>' +
+          '<p class="tp-text">Contoh tampilan produk di toko pembeli dengan tema <b>' + esc(t.name) + '</b> dan font <b>' + esc(f.name) + '</b>.</p>' +
+          '<span class="tp-price" style="color:' + c.primary + '">Rp125.000</span>' +
+          '<span class="tp-chip" style="background:' + c.accentSoft + ';color:' + c.accentStrong + '">Jasa Online</span>' +
+          "</div>";
+      }
       function saveSettings(e) {
         e.preventDefault();
         var st = S.settings;
@@ -5197,6 +5336,8 @@
         st.danaNo = $("setDana").value.replace(/[^0-9]/g, "");
         st.storeLogo = S.pendingLogo != null ? S.pendingLogo : (st.storeLogo || "");
         st.welcomeImage = S.pendingWelcome != null ? S.pendingWelcome : (st.welcomeImage || "");
+        st.themeId = themeById(S.pendingTheme || st.themeId || "navy-gold").id;
+        st.fontId = fontById(S.pendingFont || st.fontId || "jakarta").id;
         document.querySelectorAll("[data-rate]").forEach(function (inp) {
           var i = Number(inp.getAttribute("data-rate")), z = inp.getAttribute("data-zone");
           if (!st.shipRates[i].prices) st.shipRates[i].prices = {};
@@ -5740,6 +5881,19 @@
           collectSettingsDraft();
           toast("Foto sambutan dikembalikan ke bawaan (logo toko) — klik Simpan Semua Pengaturan untuk menerapkan.");
         });
+        $("themeOptions").addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-theme]"); if (!btn) return;
+          S.pendingTheme = themeById(btn.getAttribute("data-theme")).id;
+          renderThemeFontOptions();
+          collectSettingsDraft();
+        });
+        $("fontOptions").addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-font]"); if (!btn) return;
+          S.pendingFont = fontById(btn.getAttribute("data-font")).id;
+          renderThemeFontOptions();
+          collectSettingsDraft();
+        });
+        $("setStoreName").addEventListener("input", function () { updateThemeFontPreview(); });
 
         /* Cadangan */
         $("backupBtn").addEventListener("click", function () { doBackup(false); });
