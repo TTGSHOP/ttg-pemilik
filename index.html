@@ -2647,6 +2647,43 @@
         return { jasa: hasJasa, thrifting: hasThrift };
       }
       function isMixedOrder(o) { var k = orderKinds(o); return k.jasa && k.thrifting; }
+      /* Hitungan Subtotal / Ongkir / Total yang mengikuti filter jenis
+         (S.orderKind) di tab Kelola Pesanan. Bila filter tidak aktif
+         (applyFilter false) atau filter "semua", hitungannya persis
+         seperti sebelumnya: subtotal seluruh pesanan, ongkir tampil
+         bila ada thrifting, total = total pesanan. Bila filter
+         "thrifting" aktif: subtotal hanya dari barang thrifting,
+         ongkir tetap tampil, total = subtotal thrifting + ongkir.
+         Bila filter "jasa" aktif: subtotal hanya dari barang jasa,
+         tanpa ongkir, total = subtotal jasa. */
+      function orderTotalsForKind(o, applyFilter) {
+        var fullSubtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
+        var fullOngkir = Number(o.ongkir) || 0;
+        var kinds = orderKinds(o);
+        if (!applyFilter || !S.orderKind || S.orderKind === "semua") {
+          return { subtotal: fullSubtotal, ongkir: fullOngkir, showOngkir: !!kinds.thrifting, total: Number(o.total) || 0 };
+        }
+        var kind = S.orderKind;
+        var items = o.items || [];
+        if (!items.length) {
+          var showO0 = kind === "thrifting" && !!kinds.thrifting;
+          return { subtotal: fullSubtotal, ongkir: showO0 ? fullOngkir : 0, showOngkir: showO0, total: fullSubtotal + (showO0 ? fullOngkir : 0) };
+        }
+        var sub = 0;
+        items.forEach(function (it) {
+          if (itemKindOf(it, o) === kind) sub += (Number(it.price) || 0) * (Number(it.qty) || 1);
+        });
+        if (kind === "thrifting") {
+          return { subtotal: sub, ongkir: fullOngkir, showOngkir: true, total: sub + fullOngkir };
+        }
+        return { subtotal: sub, ongkir: 0, showOngkir: false, total: sub };
+      }
+      function orderTotalsHtml(o, applyFilter) {
+        var ft = orderTotalsForKind(o, applyFilter);
+        return '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(ft.subtotal) + "</span></div>" +
+          (ft.showOngkir ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(ft.ongkir) + "</span></div>" : "") +
+          '<div class="tr grand"><span>Total</span><span>' + rp(ft.total) + "</span></div></div>";
+      }
       /* Label jenis kecil di sebelah nama item — dipakai pada pesanan
          campuran supaya pemilik langsung tahu item mana yang jasa dan
          mana yang thrifting. */
@@ -2731,7 +2768,15 @@
          mana saja yang datangnya dari jalur WA. */
       function orderItemsListHtml(o) {
         var mixed = isMixedOrder(o);
-        return (o.items || []).map(function (it, idx) {
+        /* Saat filter jenis aktif di Kelola Pesanan, daftar di detail
+           ini juga hanya menampilkan barang jenis yang dipilih —
+           indeks asli barang (idx) tetap dipakai untuk data-pstat
+           supaya perubahan status proses mengenai barang yang benar. */
+        var entries = (o.items || []).map(function (it, idx) { return { it: it, idx: idx }; }).filter(function (e) {
+          return !S.orderKind || S.orderKind === "semua" || itemKindOf(e.it, o) === S.orderKind;
+        });
+        return entries.map(function (e) {
+          var it = e.it, idx = e.idx;
           var line = (Number(it.price) > 0) ? rp(Number(it.price) * (Number(it.qty) || 1)) : "Tanya Harga";
           var img = orderItemImg(it);
           var thumb = img
@@ -2758,8 +2803,9 @@
         var slim = !!summaryOnly && !S.openOrders[o.id];
         /* Filter jenis (di daftar Pesanan): di dalam kartu hanya barang
            jenis yang dipilih yang ditampilkan — mis. filter Thrifting
-           hanya menampilkan barang thrifting di paket itu. Detail pesanan
-           tetap menampilkan isi lengkap. */
+           hanya menampilkan barang thrifting di paket itu. Rincian
+           Subtotal / Ongkir / Total di kartu dan di detail yang dibuka
+           mengikuti filter yang sama (lihat orderTotalsForKind). */
         var cardItems = (o.items || []).filter(function (it) {
           return !grouped || S.orderKind === "semua" || itemKindOf(it, o) === S.orderKind;
         });
@@ -2778,10 +2824,7 @@
             : '<span class="it-thumb" aria-hidden="true"></span>';
           return "<li>" + thumb + "<span class='it-name'>" + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + (mixed ? kindTagHtml(it, o) : "") + "</span><span class='it-price'>" + line + "</span></li>";
         }).join("");
-        var subtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
-        var totals = '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(subtotal) + "</span></div>" +
-          (kinds.thrifting ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
-          '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>";
+        var totals = orderTotalsHtml(o, !!grouped);
         var html = '<article class="order-card' + (isNew ? " is-new" : "") + '" data-oid="' + o.id + '">' +
           '<div class="oc-top"><span class="oc-no">' + esc(o.no || "-") + "</span>" +
           (isNew ? '<span class="badge-new">PESANAN BARU</span>' : "") + kindChip(o) +
@@ -2965,15 +3008,14 @@
            langsung melihat jasa/barang apa saja yang dipesan (termasuk
            jasa yang pemesanannya lewat WhatsApp) tanpa harus menggulir
            kembali ke kartu pesanan di atas. */
-        var isiSubtotal = (Number(o.total) || 0) - (Number(o.ongkir) || 0);
         var kinds = orderKinds(o);
-        var waItemNames = (o.items || []).filter(isWaOrderItem).map(function (it) { return it.name || "Item"; });
+        var waItemNames = (o.items || []).filter(function (it) {
+          return isWaOrderItem(it) && (!S.orderKind || S.orderKind === "semua" || itemKindOf(it, o) === S.orderKind);
+        }).map(function (it) { return it.name || "Item"; });
         h += '<div class="detail-block"><h4>Isi Pesanan</h4>' +
           (kinds.jasa && kinds.thrifting ? '<p style="margin-bottom:4px">Pesanan <b>1 paket</b> — berisi <b>Jasa Online</b> dan <b>Thrifting</b> dalam satu nomor pesanan. Jenis tiap barang tertera di sebelah namanya, dan status proses tiap barang bisa diganti dari daftar di bawah ini.</p>' : "") +
           '<ul class="oc-items">' + orderItemsListHtml(o) + "</ul>" +
-          '<div class="oc-totals"><div class="tr"><span>Subtotal</span><span>' + rp(isiSubtotal) + "</span></div>" +
-          (kinds.thrifting ? '<div class="tr"><span>Ongkir' + (o.shipName ? " (" + esc(o.shipName) + ")" : "") + '</span><span>' + rp(o.ongkir) + "</span></div>" : "") +
-          '<div class="tr grand"><span>Total</span><span>' + rp(o.total) + "</span></div></div>" +
+          orderTotalsHtml(o, true) +
           (waItemNames.length ? '<p style="margin-top:8px">Jasa yang dipesan lewat WhatsApp: <b>' + esc(waItemNames.join(", ")) + "</b> — jasa ini dikoordinasikan lewat chat WhatsApp dengan pembeli.</p>" : "") +
           "</div>";
         /* File hasil per barang (semua jasa online, termasuk jasa
