@@ -425,6 +425,211 @@
       .prod-card .p-price.ask{color:var(--gold-strong)}
       .prod-card .p-actions{display:flex;gap:7px;margin-top:auto;padding-top:10px}
       .prod-card .p-actions .btn{flex:1}
+      .prod-card .p-tmock{width:100%;aspect-ratio:4/3;min-height:110px;border-bottom:1px solid var(--line);overflow:hidden;background:#fff}
+      /* ---------- Pratinjau toko mini LIVE untuk kartu Toko Online (sama seperti toko pembeli) ---------- */
+      .tmock {
+        container-type: inline-size; width: 100%; height: 100%; overflow: hidden;
+        position: relative; text-align: left; line-height: 1.3; background: #fff;
+        font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: #1c2420;
+      }
+      .tmock img { object-fit: cover; }
+      /* ---------- Tampilan toko contoh ASLI (sesuai toko contoh yang dikirim) ---------- */
+      .tm-real { display: flex; flex-direction: column; }
+      .tm-real .tmr-hd { padding: 4cqw 5cqw 3.5cqw; color: #fff; }
+      .tm-real .tmr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 3cqw; }
+      .tm-real .tmr-name { font-weight: 800; font-size: 6.4cqw; line-height: 1.1; }
+      .tm-real .tmr-cart { flex: none; background: rgba(255,255,255,.28); color: #fff; font-size: 3.4cqw; font-weight: 700; padding: 1.6cqw 3.4cqw; border-radius: 999px; }
+      .tm-real .tmr-cart.inv { background: #fff; }
+      .tm-real .tmr-tag { font-size: 3.5cqw; opacity: .92; margin-top: 1.2cqw; }
+      .tm-real .tmr-search { margin-top: 3cqw; background: #fff; color: #9aa5a0; border-radius: 999px; padding: 2.2cqw 4cqw; font-size: 3.4cqw; }
+      .tm-real .tmr-search.dk { background: #22354a; color: #8fa3ba; }
+      .tm-real .tmr-body { padding: 3.5cqw 4.5cqw 4cqw; flex: 1; }
+      .tm-real .tmr-promo { border-radius: 3cqw; padding: 3.5cqw 4cqw; color: #fff; }
+      .tm-real .tmr-promo b { display: block; font-size: 5cqw; line-height: 1.2; }
+      .tm-real .tmr-promo span { font-size: 3.3cqw; opacity: .92; }
+      .tm-real .tmr-chips { display: flex; gap: 2cqw; margin: 3.5cqw 0; flex-wrap: nowrap; overflow: hidden; }
+      .tm-real .tmr-chips i { font-style: normal; font-size: 3.3cqw; font-weight: 600; padding: 1.4cqw 3.4cqw; border-radius: 999px; border: 1px solid rgba(0,0,0,.14); color: #444; background: #fff; white-space: nowrap; }
+      .tm-real .tmr-chips i.on { color: #fff; border-color: transparent; }
+      .tm-real .tmr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; }
+      .tm-real .tmr-item { background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 3cqw; overflow: hidden; position: relative; }
+      .tm-real .tmr-item img { width: 100%; height: 17cqw; display: block; }
+      .tm-real .tmr-disc { position: absolute; top: 0; right: 0; background: #ffc531; color: #5c4300; font-size: 3cqw; font-weight: 800; padding: 1cqw 2.2cqw; border-radius: 0 0 0 2.5cqw; }
+      .tm-real .tmr-in { padding: 2.2cqw 2.8cqw 2.8cqw; }
+      .tm-real .tmr-pn { font-size: 3.5cqw; font-weight: 600; line-height: 1.3; min-height: 9cqw; }
+      .tm-real .tmr-pp { font-weight: 800; font-size: 4.2cqw; margin-top: .8cqw; }
+      .tm-real .tmr-pp s { color: #9aa5a0; font-weight: 500; font-size: 3.2cqw; margin-left: 1.5cqw; }
+      .tm-real .tmr-pm { font-size: 3cqw; color: #7a857f; margin-top: .6cqw; }
+      .tm-hd { display: flex; align-items: center; justify-content: space-between; padding: 3.5cqw 4.5cqw; font-weight: 800; font-size: 4.6cqw; }
+      .tm-hd .tm-cart { font-size: 3.2cqw; font-weight: 700; padding: 1cqw 3cqw; border-radius: 999px; }
+      .tm-search { margin: 0 4.5cqw 3cqw; background: rgba(0,0,0,.08); border-radius: 999px; padding: 1.6cqw 3.5cqw; font-size: 3.2cqw; opacity: .85; }
+      .tm-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5cqw; padding: 0 4.5cqw 4cqw; }
+      .tm-grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2cqw; padding: 0 4cqw 4cqw; }
+      .tm-mini { background: #fff; border-radius: 2.5cqw; overflow: hidden; border: 1px solid rgba(0,0,0,.08); }
+      .tm-mini img { width: 100%; height: 11cqw; }
+      .tm-mini .tm-mn { font-size: 3cqw; font-weight: 600; padding: 1.2cqw 2cqw 0; white-space: nowrap; overflow: hidden; }
+      .tm-mini .tm-mp { font-size: 3.2cqw; font-weight: 800; padding: 0 2cqw 1.8cqw; }
+      .tm-mini .tm-mp s { font-weight: 500; opacity: .55; font-size: 2.7cqw; display: block; }
+      /* 1 — Banner besar + grid */
+      .tm-bannergrid .tm-hd { background: #1d7a4f; color: #fff; }
+      .tm-bannergrid .tm-hd .tm-cart { background: #fff; color: #1d7a4f; }
+      .tm-bannergrid .tm-banner { margin: 3.5cqw 4.5cqw; border-radius: 3cqw; background: linear-gradient(100deg, #145c3a, #2e9e63); color: #fff; display: flex; align-items: center; gap: 3cqw; padding: 3.5cqw 4cqw; }
+      .tm-bannergrid .tm-banner b { font-size: 5.4cqw; display: block; line-height: 1.15; }
+      .tm-bannergrid .tm-banner span { font-size: 3.2cqw; opacity: .9; }
+      .tm-bannergrid .tm-banner img { width: 20cqw; height: 20cqw; border-radius: 2.5cqw; flex: none; }
+      .tm-bannergrid .tm-mp { color: #1d7a4f; }
+      /* 2 — Flash sale ramai */
+      .tm-flash { background: #fff4ec; }
+      .tm-flash .tm-hd { background: #ee4d2d; color: #fff; }
+      .tm-flash .tm-hd .tm-cart { background: #fff; color: #ee4d2d; }
+      .tm-flash .tm-count { background: #1c2420; color: #fff; display: flex; justify-content: space-between; align-items: center; padding: 2cqw 4.5cqw; font-size: 3.4cqw; font-weight: 700; }
+      .tm-flash .tm-count b { background: #ee4d2d; padding: .6cqw 2.4cqw; border-radius: 1.5cqw; letter-spacing: .08em; }
+      .tm-flash .tm-banner { margin: 3cqw 4cqw; background: linear-gradient(95deg, #ee4d2d, #ff8a3d); color: #fff; border-radius: 3cqw; padding: 3cqw 4cqw; }
+      .tm-flash .tm-banner b { font-size: 6.5cqw; display: block; line-height: 1.1; }
+      .tm-flash .tm-banner span { font-size: 3.2cqw; }
+      .tm-flash .tm-mp { color: #ee4d2d; }
+      /* 3 — Hero produk tunggal */
+      .tm-hero1 { background: #0e2233; color: #eef4f9; display: flex; flex-direction: column; }
+      .tm-hero1 .tm-hd { color: #eef4f9; }
+      .tm-hero1 .tm-hd .tm-cart { border: 1px solid #c9a45c; color: #c9a45c; }
+      .tm-hero1 .tm-heroimg { margin: 1cqw 10cqw 0; border-radius: 3cqw; overflow: hidden; }
+      .tm-hero1 .tm-heroimg img { width: 100%; height: 42cqw; }
+      .tm-hero1 .tm-heroinfo { text-align: center; padding: 3cqw 6cqw 0; }
+      .tm-hero1 .tm-heroinfo .tm-tag { font-size: 2.8cqw; letter-spacing: .22em; color: #c9a45c; font-weight: 700; }
+      .tm-hero1 .tm-heroinfo b { font-size: 5.6cqw; display: block; margin-top: 1cqw; }
+      .tm-hero1 .tm-heroinfo .tm-hp { font-size: 4.6cqw; color: #c9a45c; font-weight: 800; margin-top: 1cqw; }
+      .tm-hero1 .tm-herobtn { margin: 3cqw auto 0; background: #c9a45c; color: #0e2233; font-weight: 800; font-size: 3.4cqw; padding: 2cqw 7cqw; border-radius: 999px; width: fit-content; }
+      .tm-hero1 .tm-thumbs { display: flex; gap: 2.5cqw; justify-content: center; padding: 4cqw 0 4.5cqw; margin-top: auto; }
+      .tm-hero1 .tm-thumbs img { width: 13cqw; height: 13cqw; border-radius: 2cqw; border: 1px solid rgba(255,255,255,.35); }
+      /* 4 — Lookbook editorial */
+      .tm-look { display: flex; background: #fdf1f4; }
+      .tm-look .tm-lookmain { width: 54%; position: relative; flex: none; }
+      .tm-look .tm-lookmain img { width: 100%; height: 100%; position: absolute; inset: 0; }
+      .tm-look .tm-lookmain span { position: absolute; left: 3.5cqw; bottom: 3.5cqw; background: #e75480; color: #fff; font-size: 3cqw; font-weight: 800; padding: 1cqw 3cqw; border-radius: 999px; letter-spacing: .06em; }
+      .tm-look .tm-lookside { flex: 1; padding: 4.5cqw 4cqw; display: flex; flex-direction: column; gap: 2.5cqw; }
+      .tm-look .tm-lookside .tm-ed { font-family: Georgia, serif; font-style: italic; font-size: 5.2cqw; color: #b03060; line-height: 1.2; }
+      .tm-look .tm-mini img { height: 13cqw; }
+      .tm-look .tm-mp { color: #b03060; }
+      /* 5 — Luxury satu produk */
+      .tm-lux { background: #0c0c0e; color: #f2ede3; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6cqw 8cqw; }
+      .tm-lux .tm-brand { font-family: Georgia, serif; font-size: 7cqw; letter-spacing: .34em; font-weight: 400; }
+      .tm-lux .tm-rule { width: 14cqw; height: 1px; background: #c9a45c; margin: 3.5cqw 0; }
+      .tm-lux img { width: 38cqw; height: 38cqw; border-radius: 50%; border: 1px solid #c9a45c; }
+      .tm-lux .tm-ln { font-family: Georgia, serif; font-size: 4.8cqw; margin-top: 4cqw; }
+      .tm-lux .tm-lp { color: #c9a45c; font-weight: 700; font-size: 4cqw; margin-top: 1cqw; }
+      .tm-lux .tm-lbtn { margin-top: 4cqw; border: 1px solid #f2ede3; padding: 2cqw 6cqw; font-size: 3.2cqw; letter-spacing: .14em; }
+      /* 6 — Daftar spesifikasi */
+      .tm-spec { background: #f4f8ff; }
+      .tm-spec .tm-hd { background: #1565d8; color: #fff; }
+      .tm-spec .tm-hd .tm-cart { background: #fff; color: #1565d8; }
+      .tm-specrow { display: flex; gap: 3cqw; align-items: center; background: #fff; margin: 2.5cqw 4cqw 0; padding: 2.5cqw 3cqw; border-radius: 2.5cqw; border: 1px solid #d7e5fa; }
+      .tm-specrow img { width: 12cqw; height: 12cqw; border-radius: 2cqw; flex: none; }
+      .tm-specrow .tm-sn { font-weight: 700; font-size: 3.5cqw; }
+      .tm-specrow .tm-ss { font-size: 2.8cqw; color: #5a6b84; font-family: ui-monospace, monospace; }
+      .tm-specrow .tm-sp { margin-left: auto; font-weight: 800; color: #1565d8; font-size: 3.6cqw; flex: none; }
+      /* 7 — Bento tidak beraturan */
+      .tm-bento { background: #f1eafd; padding: 4cqw; }
+      .tm-bento .tm-bt { font-weight: 800; font-size: 5cqw; color: #5b21b6; margin-bottom: 3cqw; }
+      .tm-bento .tm-bt span { color: #9333ea; }
+      .tm-bentogrid { display: grid; grid-template-columns: 1.35fr 1fr; grid-auto-rows: 19cqw; gap: 2.5cqw; }
+      .tm-bentogrid figure { margin: 0; border-radius: 3.5cqw; overflow: hidden; position: relative; }
+      .tm-bentogrid figure img { width: 100%; height: 100%; position: absolute; inset: 0; }
+      .tm-bentogrid figcaption { position: absolute; left: 2.5cqw; bottom: 2cqw; background: rgba(255,255,255,.92); font-size: 2.9cqw; font-weight: 800; color: #5b21b6; padding: .8cqw 2.4cqw; border-radius: 999px; }
+      .tm-bentogrid .tm-big { grid-row: span 2; }
+      .tm-bentogrid .tm-wide { grid-column: span 2; }
+      /* 7b — Landscape hero + promo kanan (Ungu Aksesoris) */
+      .tm-land { display: grid; grid-template-columns: 1.12fr .88fr; gap: 2.5cqw; padding: 3.5cqw; background: #f6f0ff; }
+      .tm-land .tm-lmain { position: relative; border-radius: 3cqw; overflow: hidden; min-height: 52cqw; }
+      .tm-land .tm-lmain img { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .tm-land .tm-lov { position: absolute; inset: auto 0 0 0; padding: 8cqw 3.5cqw 3cqw; background: linear-gradient(transparent, rgba(30,8,50,.85) 60%); color: #fff; }
+      .tm-land .tm-lov b { font-size: 4.6cqw; line-height: 1.2; display: block; }
+      .tm-land .tm-lov span { display: inline-block; margin-top: 2cqw; background: #fff; color: #4a148c; font-size: 3cqw; font-weight: 800; padding: 1cqw 3cqw; border-radius: 999px; }
+      .tm-land .tm-lside { display: grid; grid-template-rows: 1fr auto; gap: 2.5cqw; min-width: 0; }
+      .tm-land .tm-lpromo { border-radius: 3cqw; color: #fff; padding: 3.5cqw; display: flex; flex-direction: column; justify-content: center; }
+      .tm-land .tm-lpromo b { font-size: 4.4cqw; line-height: 1.2; display: block; }
+      .tm-land .tm-lpromo span { font-size: 3cqw; opacity: .92; }
+      .tm-land .tm-lminis { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5cqw; }
+      .tm-land .tm-lmini { background: #fff; border-radius: 3cqw; padding: 3cqw; }
+      .tm-land .tm-lmini .st { color: #f5a623; font-size: 3.2cqw; letter-spacing: .08em; }
+      .tm-land .tm-lmini b { display: block; font-size: 4cqw; margin-top: .8cqw; line-height: 1.15; }
+      .tm-land .tm-lmini span { font-size: 2.8cqw; color: #7a857f; display: block; margin-top: .6cqw; line-height: 1.3; }
+      /* 8 — Menu kuliner list */
+      .tm-menu { background: #fff8ec; padding: 4.5cqw 5.5cqw; }
+      .tm-menu .tm-mt { text-align: center; color: #b02a1e; font-weight: 800; font-size: 5.6cqw; letter-spacing: .04em; }
+      .tm-menu .tm-ms { text-align: center; font-size: 3cqw; color: #8a6d3b; margin-bottom: 3.5cqw; }
+      .tm-menurow { display: flex; align-items: center; gap: 3cqw; padding: 2.2cqw 0; }
+      .tm-menurow img { width: 11cqw; height: 11cqw; border-radius: 50%; flex: none; border: 2px solid #e8c87a; }
+      .tm-menurow .tm-mn2 { font-weight: 700; font-size: 3.6cqw; }
+      .tm-menurow .tm-md { font-size: 2.8cqw; color: #8a6d3b; }
+      .tm-menurow .tm-dots { flex: 1; border-bottom: 2px dotted #cbb27a; margin: 0 1cqw; }
+      .tm-menurow .tm-mp2 { font-weight: 800; color: #b02a1e; font-size: 3.6cqw; flex: none; }
+      /* 9 — Papan menu kafe */
+      .tm-cafe { background: #2e1d12; color: #f3e5cf; padding: 5cqw 6cqw; }
+      .tm-cafe .tm-frame { border: 1.5px dashed rgba(243,229,207,.5); border-radius: 3cqw; padding: 4cqw 5cqw; height: 100%; }
+      .tm-cafe .tm-ct { font-family: "Segoe Script", "Brush Script MT", cursive; font-size: 7cqw; text-align: center; color: #e8b04b; }
+      .tm-cafe .tm-cs { text-align: center; font-size: 3cqw; letter-spacing: .2em; margin-bottom: 4cqw; opacity: .85; }
+      .tm-cafe .tm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6cqw; }
+      .tm-cafe .tm-ci { display: flex; justify-content: space-between; gap: 2cqw; padding: 1.9cqw 0; font-size: 3.3cqw; border-bottom: 1px solid rgba(243,229,207,.16); }
+      .tm-cafe .tm-ci b { color: #e8b04b; flex: none; }
+      /* 10 — List katalog chat */
+      .tm-chat { background: #e6f7f3; }
+      .tm-chat .tm-hd { background: #0e9488; color: #fff; }
+      .tm-chat .tm-hd .tm-cart { background: #fff; color: #0e9488; }
+      .tm-chatrow { display: flex; gap: 3cqw; align-items: center; background: #fff; margin: 3cqw 4cqw 0; padding: 2.8cqw 3cqw; border-radius: 3.5cqw; box-shadow: 0 2px 8px rgba(14,148,136,.12); }
+      .tm-chatrow img { width: 14cqw; height: 14cqw; border-radius: 3cqw; flex: none; }
+      .tm-chatrow .tm-cn { font-weight: 700; font-size: 3.5cqw; }
+      .tm-chatrow .tm-cp { font-weight: 800; color: #0e9488; font-size: 3.5cqw; }
+      .tm-chatrow .tm-cb { margin-left: auto; flex: none; background: #22a35a; color: #fff; font-size: 3cqw; font-weight: 800; padding: 1.6cqw 3.4cqw; border-radius: 999px; }
+      /* 11 — Tabel grosir */
+      .tm-grosir { background: #fffdf2; }
+      .tm-grosir .tm-gh { background: #f5b800; padding: 3.5cqw 4.5cqw; font-weight: 800; font-size: 5cqw; display: flex; justify-content: space-between; align-items: center; }
+      .tm-grosir .tm-gh span { background: #1c2420; color: #ffd83d; font-size: 3cqw; padding: 1cqw 3cqw; border-radius: 1.5cqw; letter-spacing: .06em; }
+      .tm-grosir table { width: 100%; border-collapse: collapse; font-size: 3.4cqw; }
+      .tm-grosir th { text-align: left; background: #fff3c4; padding: 2.2cqw 4.5cqw; font-size: 3cqw; letter-spacing: .04em; }
+      .tm-grosir td { padding: 2.4cqw 4.5cqw; border-bottom: 1px solid #eee3b8; }
+      .tm-grosir tr:nth-child(even) td { background: #fff8dd; }
+      .tm-grosir td:last-child, .tm-grosir th:last-child { text-align: right; font-weight: 800; }
+      /* 12 — Minimalis teks */
+      .tm-min { background: #fff; padding: 6cqw 7cqw; }
+      .tm-min .tm-mbrand { font-size: 3.4cqw; letter-spacing: .3em; font-weight: 600; margin-bottom: 1.5cqw; }
+      .tm-min .tm-mtitle { font-size: 6cqw; font-weight: 300; line-height: 1.2; margin-bottom: 5cqw; }
+      .tm-minrow { display: flex; justify-content: space-between; align-items: baseline; gap: 3cqw; padding: 2.8cqw 0; border-bottom: 1px solid #e5e5e5; font-size: 3.6cqw; }
+      .tm-minrow span { color: #777; font-size: 3.2cqw; flex: none; }
+      .tm-min .tm-mfoot { margin-top: 4.5cqw; font-size: 3cqw; color: #999; letter-spacing: .08em; }
+      /* 13 — Sidebar + grid */
+      .tm-side { display: flex; background: #f2f3f5; }
+      .tm-side .tm-sbar { width: 27%; flex: none; background: #33383f; color: #cfd4da; padding: 4cqw 3cqw; }
+      .tm-side .tm-sbar b { color: #fff; font-size: 3.8cqw; display: block; margin-bottom: 3cqw; }
+      .tm-side .tm-sbar div { font-size: 3.1cqw; padding: 1.8cqw 2cqw; border-radius: 1.8cqw; margin-bottom: 1cqw; }
+      .tm-side .tm-sbar div.on { background: #ffb020; color: #1c2420; font-weight: 800; }
+      .tm-side .tm-smain { flex: 1; padding: 3.5cqw 3.5cqw 0; min-width: 0; }
+      .tm-side .tm-smain .tm-st { font-weight: 800; font-size: 4.2cqw; margin-bottom: 2.5cqw; }
+      .tm-side .tm-grid2 { padding: 0 0 3cqw; gap: 2cqw; }
+      .tm-side .tm-mini img { height: 12.5cqw; }
+      .tm-side .tm-mp { color: #d97706; }
+      /* 14 — Kartu cerita bertumpuk */
+      .tm-story { background: linear-gradient(160deg, #ffeef5, #e8f6ff); padding: 4.5cqw; }
+      .tm-story .tm-card1 { background: #fff; border-radius: 5cqw; overflow: hidden; box-shadow: 0 6px 18px rgba(90,60,120,.14); position: relative; }
+      .tm-story .tm-card1 img { width: 100%; height: 34cqw; }
+      .tm-story .tm-card1 .tm-sb { position: absolute; top: 3cqw; right: 3cqw; background: #ff7bac; color: #fff; font-size: 3cqw; font-weight: 800; padding: 1.2cqw 3.2cqw; border-radius: 999px; }
+      .tm-story .tm-card1 .tm-si { padding: 3cqw 4cqw 3.5cqw; }
+      .tm-story .tm-card1 .tm-sn2 { font-weight: 800; font-size: 4.2cqw; }
+      .tm-story .tm-card1 .tm-sp2 { color: #d6336c; font-weight: 800; font-size: 4cqw; }
+      .tm-story .tm-card2 { background: #fff; border-radius: 5cqw; margin-top: 3cqw; padding: 2.8cqw 4cqw; display: flex; align-items: center; gap: 3cqw; box-shadow: 0 4px 12px rgba(90,60,120,.10); }
+      .tm-story .tm-card2 img { width: 11cqw; height: 11cqw; border-radius: 3cqw; }
+      .tm-story .tm-card2 .tm-sn2 { font-weight: 700; font-size: 3.5cqw; }
+      .tm-story .tm-card2 .tm-sp2 { color: #d6336c; font-weight: 800; font-size: 3.4cqw; }
+      /* 15 — Etalase klasik batik */
+      .tm-klasik { background: #faf3e3; }
+      .tm-klasik .tm-kh { position: relative; height: 20cqw; overflow: hidden; }
+      .tm-klasik .tm-kh img { width: 100%; height: 100%; position: absolute; inset: 0; }
+      .tm-klasik .tm-kh .tm-kt { position: absolute; inset: 0; background: rgba(74,14,22,.55); color: #f5d98b; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      .tm-klasik .tm-kh .tm-kt b { font-family: Georgia, serif; font-size: 5.6cqw; letter-spacing: .06em; }
+      .tm-klasik .tm-kh .tm-kt span { font-size: 3cqw; letter-spacing: .24em; }
+      .tm-klasik .tm-kgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; padding: 3.5cqw 4.5cqw; }
+      .tm-klasik .tm-kitem { border: 2px solid #7a1f2b; outline: 1px solid #c9a45c; outline-offset: 2px; background: #fff; padding: 2cqw; text-align: center; }
+      .tm-klasik .tm-kitem img { width: 100%; height: 15cqw; }
+      .tm-klasik .tm-kitem .tm-kn { font-family: Georgia, serif; font-weight: 700; font-size: 3.4cqw; margin-top: 1.8cqw; }
+      .tm-klasik .tm-kitem .tm-kp { color: #7a1f2b; font-weight: 800; font-size: 3.4cqw; }
       .img-preview{width:110px;height:110px;border-radius:12px;object-fit:cover;border:1px solid var(--line);background:#eef2f6}
       .logo-preview{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--gold-soft);background:#eef2f6}
       .welcome-preview{width:100%;max-width:360px;aspect-ratio:4/3;object-fit:cover;border-radius:14px;border:1.5px solid var(--line);background:#eef2f6;display:block}
@@ -5956,6 +6161,358 @@
         $("imgViewer").classList.remove("hidden");
       }
 
+      /* ================= PRATINJAU TOKO CONTOH (KARTU TOKO ONLINE) =================
+         Disalin dari toko pembeli: kartu produk kategori Toko Online
+         dirender sebagai pratinjau toko mini LIVE dari data toko contoh
+         di bawah — header nama toko + keranjang, banner promo, dan grid
+         mini produk — BUKAN gambar screenshot dari kolom img database
+         (file contoh-toko-*.webp berisi branding yang salah). */
+      var DEMO_LAYOUT = {
+        j17: "banner", j18: "flash", j19: "darkhero", j84: "look", j85: "lux",
+        j86: "spec", j87: "landscape", j88: "menu", j89: "cafe", j90: "chat",
+        j131: "grosir", j132: "minimal", j133: "sidebar", j134: "story", j135: "klasik"
+      };
+      var TM_CAT = {
+        kopi: "Kopi & Minuman", keripik: "Camilan", sambal: "Bumbu & Sambal",
+        batik: "Batik & Kain", topi: "Topi", kaos: "Pakaian", hoodie: "Pakaian",
+        jam: "Aksesoris", tas: "Tas & Bawaan"
+      };
+      var DEMO_EXTRA = {
+        j17: { headline: "Belanja Sembako Hemat, Kirim Se-Indonesia", rating: "4,9 dari 5", ratingSub: "2.800+ ulasan pembeli", perk: "Gratis Ongkir", perkSub: "Promo sembako s.d. Rp20 ribu" },
+        j18: { headline: "Flash Sale Tiap Hari, Harga Termurah", rating: "4,8 dari 5", ratingSub: "9.600+ ulasan pembeli", perk: "COD Tersedia", perkSub: "Bayar di tempat, area Surabaya" },
+        j19: { headline: "Fashion & Aksesoris Premium Pilihan", rating: "4,9 dari 5", ratingSub: "1.200+ ulasan pembeli", perk: "Garansi Resmi", perkSub: "Kemasan eksklusif tiap pesanan" },
+        j84: { headline: "Gaya manis untuk hari-harimu", rating: "4,9 dari 5", ratingSub: "12.400 ulasan pembeli", perk: "Gratis Ongkir", perkSub: "Hari ini, tanpa minimum belanja" },
+        j85: { headline: "Kemewahan simpel, tanpa berlebihan", rating: "4,9 dari 5", ratingSub: "3.100+ ulasan pembeli", perk: "Kemasan Eksklusif", perkSub: "+ kartu garansi tiap pesanan" },
+        j86: { headline: "Gadget original, harga bersahabat", rating: "4,8 dari 5", ratingSub: "7.400+ ulasan pembeli", perk: "Cicilan 0%", perkSub: "Pembayaran aman & terproteksi" },
+        j87: { headline: "Sentuhan Ungu untuk Gaya Harianmu", rating: "4,9 dari 5", ratingSub: "2.800+ ulasan pembeli", perk: "Gratis Bungkus Kado", perkSub: "Tulis ucapan saat checkout, kami bungkuskan kartu ucapannya", promoT: "Promo Minggu Ini \u2014 Diskon s.d. 30%", promoS: "Anting mutiara & scrunchie satin lagi turun harga. Stok terbatas!" },
+        j88: { headline: "Pedasnya nampol, rasanya nagih", rating: "4,9 dari 5", ratingSub: "5.600+ ulasan pembeli", perk: "Kirim Hari Ini", perkSub: "Order sebelum 15.00 dikirim hari yang sama" },
+        j89: { headline: "Ngopi Pelan-Pelan, Menikmati Senja Pelan-Pelan.", rating: "4,9 dari 5", ratingSub: "1.200+ ulasan pengunjung kafe", perk: "Fresh Roast", perkSub: "Sangrai segar setiap Senin & Kamis" },
+        j90: { headline: "Semua kebutuhan ada, antar 2 jam", rating: "4,8 dari 5", ratingSub: "4.300+ ulasan pembeli", perk: "Antar 2 Jam", perkSub: "Untuk area Depok & sekitarnya" },
+        j131: { headline: "Harga grosir untuk belanja harian", rating: "4,8 dari 5", ratingSub: "9.300 ulasan pembeli", perk: "Gratis Antar", perkSub: "Radius 3 km, belanja di atas Rp100 rb" },
+        j132: { headline: "Kulit sehat mulai dari yang simpel", rating: "4,9 dari 5", ratingSub: "21.000 ulasan pembeli", perk: "100% BPOM", perkSub: "Konsultasi shade gratis via chat" },
+        j133: { headline: "Aksesoris HP lengkap & bergaransi", rating: "4,8 dari 5", ratingSub: "15.700 ulasan pembeli", perk: "Garansi 7 Hari", perkSub: "Tukar baru bila barang bermasalah" },
+        j134: { headline: "Lembut & aman untuk si kecil", rating: "5,0 dari 5", ratingSub: "6.200 ulasan pembeli", perk: "Bahan Aman Bayi", perkSub: "Katun lembut, aman untuk kulit bayi" },
+        j135: { headline: "Batik asli Solo, motif tak pasaran", rating: "4,9 dari 5", ratingSub: "8.900 ulasan pembeli", perk: "Bisa Jahit Ukuran", perkSub: "Jahit sesuai ukuran badanmu" }
+      };
+      /* Papan menu Kopi Senja — persis papan menu di toko contohnya */
+      var DEMO_MENU = {
+        j89: [
+          { title: "Kopi & Minuman", items: [
+            ["kopi", "Es Kopi Susu Senja", "Rp18.000", "Favorit pengunjung"],
+            ["kopi", "Americano", "Rp15.000", "Hot / iced"],
+            ["kopi", "Caffe Latte", "Rp22.000", "Hot / iced"]
+          ] },
+          { title: "Makanan & Dessert", items: [
+            ["keripik", "Croissant Mentega", "Rp16.000", "Fresh from oven"],
+            ["keripik", "Pisang Goreng Krispi", "Rp12.000", "Favorit pengunjung"],
+            ["keripik", "Roti Bakar Senja", "Rp14.000", "Selai gula aren"]
+          ] }
+        ]
+      };
+      var demo = { pid: null, cart: {}, cat: "Semua", q: "", sort: "laris", view: "shop" };
+      var EXAMPLE_STORES = {
+        j17: { name: "Warung Hijau Segar", theme: "Hijau Segar", cart: 0,
+          tag: "Sembako & produk lokal • Bogor • Kirim se-Indonesia",
+          promoT: "Promo Sembako — Gratis Ongkir s.d. Rp20 ribu", promoS: "Belanja hemat tiap hari, checkout langsung via WhatsApp",
+          main: "#1e9e50", dark: "#157347", bg: "#f2f7f2",
+          items: [
+            ["kopi", "Kopi Arabika Bubuk Premium 200g", "Rp68.000", "", "★ 4,9 • Terjual 250+"],
+            ["keripik", "Keripik Singkong Renyah 250g", "Rp18.000", "", "★ 4,8 • Terjual 500+"],
+            ["sambal", "Sambal Rumahan Pedas Gurih 150ml", "Rp22.000", "", "★ 4,9 • Terjual 300+"],
+            ["batik", "Kain Batik Mega Mendung 2m", "Rp156.000", "", "★ 4,9 • Terjual 100+"]
+          ] },
+        j18: { name: "Oranye Fashion", theme: "Oranye Marketplace", cart: 3,
+          tag: "Semua kebutuhan harian • Surabaya • COD tersedia",
+          promoT: "FLASH SALE 11.11 — Diskon s.d. 70%", promoS: "Mulai 00.00 WIB, stok terbatas — siapa cepat dia dapat!",
+          main: "#ee4d2d", dark: "#e8490f", bg: "#fff6f0",
+          items: [
+            ["topi", "Topi Baseball Polos Premium", "Rp27.500", "Rp50.000", "★ 4,8 • Terjual 1,2 rb", "-45%"],
+            ["kaos", "Kaos Polos Cotton Combed 30s", "Rp55.300", "Rp79.000", "★ 4,7 • Terjual 980+", "-30%"],
+            ["hoodie", "Hoodie Polos Fleece Tebal", "Rp89.000", "Rp119.000", "★ 4,8 • Terjual 750+", "-25%"],
+            ["jam", "Jam Tangan Fashion Anti Air", "Rp119.000", "Rp149.000", "★ 4,7 • Terjual 640+", "-20%"]
+          ] },
+        j19: { name: "Navy Gadget Premium", theme: "Navy Elegan", cart: 2, gold: true, darkSearch: true,
+          tag: "Fashion & aksesoris premium • Jakarta • Garansi resmi",
+          promoT: "Koleksi Premium — Diskon s.d. 40%", promoS: "Barang dicek satu per satu sebelum dikirim, kemasan eksklusif",
+          main: "#0e2233", dark: "#1d3a56", bg: "#0e2233", cardDark: true,
+          items: [
+            ["jam", "Jam Tangan Chronograph Kulit Asli", "Rp549.000", "", "★ 4,9 • Terjual 120+"],
+            ["tas", "Tas Selempang Kulit Premium", "Rp385.000", "", "★ 4,8 • Terjual 95+"],
+            ["hoodie", "Hoodie Premium Fleece Tebal", "Rp210.000", "", "★ 4,8 • Terjual 80+"],
+            ["kaos", "Kaos Polos Cotton Combed 30s", "Rp79.000", "", "★ 4,7 • Terjual 210+"]
+          ] },
+        j84: { name: "Pink Ayu Fashion", theme: "Pink Fashion", cart: 2,
+          tag: "Fashion wanita & pria • Bandung • 4,9 dari 12.400 ulasan",
+          promoT: "SALE 11.11 — Semua fashion diskon s.d. 60%", promoS: "Gratis ongkir hari ini, tanpa minimum belanja",
+          main: "#e91e63", dark: "#c2185b", bg: "#ffffff", nav: true,
+          items: [
+            ["kaos", "Kaos Polos Premium Cotton Combed", "Rp59.000", "", "★ 4,9 • Terjual 100+"],
+            ["hoodie", "Hoodie Fleece Tebal Unisex", "Rp119.000", "", "★ 4,8 • Terjual 100+"],
+            ["tas", "Tas Selempang Wanita & Pria", "Rp89.000", "", "★ 4,9 • Terjual 100+"],
+            ["topi", "Topi Baseball Bordir", "Rp34.000", "", "★ 4,7 • Terjual 100+"]
+          ] },
+        j85: { name: "Noir Luxury", theme: "Hitam Premium", cart: 2,
+          tag: "Produk premium pilihan • Jakarta • Garansi resmi",
+          promoT: "Koleksi Premium — Jam & Aksesoris Pilihan", promoS: "Kemasan eksklusif + kartu garansi di setiap pesanan",
+          main: "#16181d", dark: "#000000", bg: "#ffffff", nav: true,
+          items: [
+            ["jam", "Jam Tangan Chronograph Steel", "Rp459.000", "", "★ 5,0 • Terjual 100+"],
+            ["tas", "Tas Kulit Sintetis Premium", "Rp189.000", "", "★ 4,9 • Terjual 100+"],
+            ["batik", "Kemeja Batik Eksekutif", "Rp215.000", "", "★ 4,9 • Terjual 100+"],
+            ["hoodie", "Hoodie Signature Black Series", "Rp210.000", "", "★ 4,8 • Terjual 100+"]
+          ] },
+        j86: { name: "Biru Elektronik", theme: "Biru Teknologi", cart: 2,
+          tag: "Gadget & aksesoris • Tangerang • Bisa cicilan 0%",
+          promoT: "Promo Gadget — Cashback s.d. Rp100 ribu", promoS: "Pembayaran aman, barang dicek sebelum kirim",
+          main: "#1565d8", dark: "#0d47a1", bg: "#ffffff", nav: true,
+          items: [
+            ["jam", "Smartwatch Sport GPS + Heart Rate", "Rp389.000", "", "★ 4,8 • Terjual 100+"],
+            ["tas", "Tas Laptop Anti Air 15,6 inci", "Rp175.000", "", "★ 4,9 • Terjual 100+"],
+            ["topi", "Topi Snapback Tech Series", "Rp49.000", "", "★ 4,7 • Terjual 100+"],
+            ["kaos", "Kaos Techwear Quick Dry", "Rp79.000", "", "★ 4,8 • Terjual 100+"]
+          ] },
+        j87: { name: "Ungu Aksesoris", theme: "Ungu Aksesoris", cart: 2,
+          tag: "Aksesoris wanita & rambut • Yogyakarta",
+          promoT: "Aksesoris Ungu Favorit — Mulai Rp15 ribuan", promoS: "Scrunchie satin, anting mutiara & jepit pastel — warna favorit cepat habis",
+          main: "#7b1fa2", dark: "#4a148c", bg: "#ffffff", nav: true,
+          items: [
+            ["batik", "Scrunchie Satin Ungu", "Rp15.000", "", "★ 4,9 • Terjual 100+"],
+            ["jam", "Anting Mutiara Elegan", "Rp38.000", "", "★ 4,8 • Terjual 100+"],
+            ["topi", "Jepit Rambut Pastel (Isi 4)", "Rp18.000", "", "★ 4,9 • Terjual 100+"]
+          ] },
+        j88: { name: "Merah Kuliner", theme: "Merah Kuliner", cart: 2,
+          tag: "Makanan & bumbu siap saji • Malang • BPOM & halal",
+          promoT: "Paket Hemat Keluarga — Beli 3 Gratis 1", promoS: "Dikirim hari yang sama untuk order sebelum 15.00",
+          main: "#d32f2f", dark: "#b71c1c", bg: "#ffffff", nav: true,
+          items: [
+            ["sambal", "Sambal Bawang Pedas Nampol 150 ml", "Rp22.000", "", "★ 4,9 • Terjual 100+"],
+            ["keripik", "Keripik Singkong Balado 250 g", "Rp18.000", "", "★ 4,8 • Terjual 100+"],
+            ["kopi", "Kopi Bubuk Robusta 200 g", "Rp38.000", "", "★ 4,9 • Terjual 100+"],
+            ["sambal", "Sambal Terasi Matang 150 ml", "Rp21.000", "", "★ 4,8 • Terjual 100+"]
+          ] },
+        j89: { name: "Kopi Senja", theme: "Cokelat Kopi", cart: 2,
+          tag: "Biji kopi & minuman • Bandung • Sangrai segar tiap hari",
+          promoT: "Fresh Roast Setiap Senin & Kamis", promoS: "Order hari ini, sangrai hari ini, kirim besok pagi",
+          main: "#6d4c41", dark: "#3e2723", bg: "#ffffff", nav: true,
+          items: [
+            ["kopi", "Robusta Lampung 200 g — Medium Roast", "Rp45.000", "", "★ 5,0 • Terjual 100+"],
+            ["kopi", "Arabika Gayo 200 g — Light Roast", "Rp68.000", "", "★ 4,9 • Terjual 100+"],
+            ["kopi", "Kopi Susu Gula Aren 1 Liter", "Rp55.000", "", "★ 4,9 • Terjual 100+"],
+            ["kopi", "Espresso Blend 200 g — Dark Roast", "Rp52.000", "", "★ 4,8 • Terjual 100+"]
+          ] },
+        j90: { name: "Toska Serba Ada", theme: "Toska Segar", cart: 2,
+          tag: "Kebutuhan harian & fashion • Depok • Antar cepat",
+          promoT: "Belanja Hari Ini, Sampai Hari Ini Juga", promoS: "Layanan antar 2 jam untuk area Depok & sekitarnya",
+          main: "#00897b", dark: "#004d40", bg: "#ffffff", nav: true,
+          items: [
+            ["keripik", "Keripik Singkong Original 250 g", "Rp16.000", "", "★ 4,8 • Terjual 100+"],
+            ["kaos", "Kaos Harian Adem (Isi 3)", "Rp99.000", "", "★ 4,9 • Terjual 100+"],
+            ["kopi", "Kopi Instan Gula Aren (10 sachet)", "Rp28.000", "", "★ 4,7 • Terjual 100+"],
+            ["tas", "Tas Belanja Lipat Serbaguna", "Rp25.000", "", "★ 4,8 • Terjual 100+"]
+          ] },
+        j131: { name: "Kuning Grosir", theme: "Kuning Sembako", cart: 2, invCart: true,
+          tag: "Sembako & kebutuhan harian • Jakarta • 4,8 dari 9.300 ulasan",
+          promoT: "BELANJA HEMAT — Beras & minyak promo tiap Jumat", promoS: "Gratis antar radius 3 km untuk belanja di atas Rp100 rb",
+          main: "#d9930d", dark: "#d9930d", bg: "#ffffff", nav: true,
+          items: [
+            ["keripik", "Keripik Singkong Balado 250g", "Rp25.000", "", "Rating 4,9 • Terjual 500+"],
+            ["sambal", "Sambal Bawang Botol 150ml", "Rp26.000", "", "Rating 4,8 • Terjual 400+"],
+            ["kopi", "Kopi Robusta Lampung 200g", "Rp40.000", "", "Rating 4,9 • Terjual 300+"],
+            ["batik", "Kain Batik Mega Mendung", "Rp156.000", "", "Rating 4,9 • Terjual 100+"]
+          ] },
+        j132: { name: "Putih Minimal", theme: "Putih Minimalis", cart: 2, invCart: true,
+          tag: "Skincare & perawatan wajah • Surabaya • 4,9 dari 21.000 ulasan",
+          promoT: "GLOWING DEALS — Serum & sunscreen diskon s.d. 40%", promoS: "Semua produk BPOM, konsultasi shade gratis via chat",
+          main: "#0e8a7b", dark: "#0e8a7b", bg: "#ffffff", nav: true,
+          items: [
+            ["kaos", "Kaos Polos Premium Cotton", "Rp59.000", "", "Rating 4,9 • Terjual 100+"],
+            ["hoodie", "Hoodie Fleece Tebal Unisex", "Rp119.000", "", "Rating 4,8 • Terjual 100+"],
+            ["tas", "Tas Selempang Kulit Sintetis", "Rp89.000", "", "Rating 4,9 • Terjual 100+"],
+            ["topi", "Topi Baseball Bordir", "Rp34.000", "", "Rating 4,7 • Terjual 100+"]
+          ] },
+        j133: { name: "Abu Elektronik", theme: "Abu Gadget", cart: 2, invCart: true,
+          tag: "Gadget & aksesoris HP • Jakarta • 4,8 dari 15.700 ulasan",
+          promoT: "TECH SALE — Aksesoris HP mulai Rp15 ribuan", promoS: "Garansi tukar baru 7 hari, bisa COD seluruh Indonesia",
+          main: "#455a6b", dark: "#455a6b", bg: "#ffffff", nav: true,
+          items: [
+            ["jam", "Smartwatch Sport GPS", "Rp449.000", "", "Rating 4,8 • Terjual 250+"],
+            ["tas", "Tas Laptop Anti Air 15 inci", "Rp189.000", "", "Rating 4,9 • Terjual 180+"],
+            ["topi", "Topi Snapback Premium", "Rp59.000", "", "Rating 4,7 • Terjual 320+"],
+            ["hoodie", "Hoodie Polos Fleece Tebal", "Rp89.000", "", "Rating 4,8 • Terjual 210+"]
+          ] },
+        j134: { name: "Pelangi Kecil", theme: "Pastel Pelangi Kecil", cart: 2, invCart: true,
+          tag: "Fashion & perlengkapan bayi • Yogyakarta • 5,0 dari 6.200 ulasan",
+          promoT: "Koleksi Pastel Baru — Jumper, Dress Tulle & Stroller Pink", promoS: "Bahan lembut aman untuk kulit bayi, warna pastel yang manis",
+          main: "#e2718c", dark: "#e2718c", bg: "#ffffff", nav: true,
+          items: [
+            ["kaos", "Jumper Bayi Katun Lembut", "Rp55.000", "", "Rating 5,0 • Terjual 300+"],
+            ["hoodie", "Bodysuit Bayi Pastel", "Rp45.000", "", "Rating 4,9 • Terjual 280+"],
+            ["batik", "Dress Tulle Anak", "Rp135.000", "", "Rating 4,9 • Terjual 150+"],
+            ["tas", "Stroller Pink Lipat", "Rp850.000", "", "Rating 5,0 • Terjual 90+"],
+            ["tas", "Tas Kelinci Anak", "Rp75.000", "", "Rating 4,9 • Terjual 190+"]
+          ] },
+        j135: { name: "Marun Batik", theme: "Marun Batik", cart: 2, invCart: true,
+          tag: "Batik tulis & cap premium • Solo • 4,9 dari 8.900 ulasan",
+          promoT: "BATIK DAY — Kain & kemeja batik diskon s.d. 35%", promoS: "Batik asli Solo, motif tidak pasaran, bisa jahit sesuai ukuran",
+          main: "#8e2323", dark: "#8e2323", bg: "#ffffff", nav: true,
+          items: [
+            ["batik", "Kain Batik Mega Mendung", "Rp156.000", "", "Rating 4,9 • Terjual 220+"],
+            ["kaos", "Kemeja Batik Lengan Panjang", "Rp185.000", "", "Rating 4,9 • Terjual 170+"],
+            ["tas", "Tas Batik Kombinasi Kulit", "Rp210.000", "", "Rating 4,8 • Terjual 90+"],
+            ["topi", "Blangkon & Topi Batik", "Rp75.000", "", "Rating 4,9 • Terjual 140+"]
+          ] }
+      };
+      var THEME_LAYOUTS = {
+        j17: { key: "real", label: "Warung Hijau Segar — Sembako & Produk Lokal", blurb: "TOKO CONTOH ASLINYA: \"Warung Hijau Segar\" (Bogor) — header hijau segar, banner \"Promo Sembako — Gratis Ongkir s.d. Rp20 ribu\", katalog kopi, keripik, sambal, dan batik." },
+        j18: { key: "real", label: "Oranye Fashion — Flash Sale Oranye", blurb: "TOKO CONTOH ASLINYA: \"Oranye Fashion\" (Surabaya) — header oranye marketplace, banner \"FLASH SALE 11.11 — Diskon s.d. 70%\", badge diskon di tiap produk dan harga coret." },
+        j19: { key: "real", label: "Navy Gadget Premium — Navy Premium Gelap", blurb: "TOKO CONTOH ASLINYA: \"Navy Gadget Premium\" (Jakarta) — tema navy gelap penuh dengan aksen emas, banner \"Koleksi Premium — Diskon s.d. 40%\", katalog fashion & aksesoris premium." },
+        j84: { key: "real", label: "Pink Ayu Fashion — Pink Fashion", blurb: "TOKO CONTOH ASLINYA: \"Pink Ayu Fashion\" (Bandung) — header pink cerah, banner \"SALE 11.11 — Semua fashion diskon s.d. 60%\", katalog fashion wanita & pria." },
+        j85: { key: "real", label: "Noir Luxury — Hitam Premium", blurb: "TOKO CONTOH ASLINYA: \"Noir Luxury\" (Jakarta) — header hitam pekat, banner \"Koleksi Premium — Jam & Aksesoris Pilihan\", katalog jam, tas kulit, batik eksekutif, dan hoodie signature." },
+        j86: { key: "real", label: "Biru Elektronik — Biru Gadget", blurb: "TOKO CONTOH ASLINYA: \"Biru Elektronik\" (Tangerang) — header biru teknologi, banner \"Promo Gadget — Cashback s.d. Rp100 ribu\", katalog smartwatch, tas laptop, dan aksesoris techwear." },
+        j87: { key: "real", label: "Ungu Aksesoris — Ungu Aksesoris Wanita", blurb: "TOKO CONTOH ASLINYA: \"Ungu Aksesoris\" (Yogyakarta) — header ungu, banner \"Aksesoris Ungu Favorit — Mulai Rp15 ribuan\", katalog Scrunchie Satin, Anting Mutiara, dan Jepit Rambut Pastel." },
+        j88: { key: "real", label: "Merah Kuliner — Kuliner & Makanan Siap Saji", blurb: "TOKO CONTOH ASLINYA: \"Merah Kuliner\" (Malang) — header merah kuliner, banner \"Paket Hemat Keluarga — Beli 3 Gratis 1\", katalog sambal, keripik balado, dan kopi bubuk." },
+        j89: { key: "real", label: "Kopi Senja — Cokelat Kopi", blurb: "TOKO CONTOH ASLINYA: \"Kopi Senja\" (Bandung) — header cokelat kopi, banner \"Fresh Roast Setiap Senin & Kamis\", katalog biji kopi Robusta Lampung, Arabika Gayo, kopi susu gula aren, dan espresso blend." },
+        j90: { key: "real", label: "Toska Serba Ada — Toska Antar Cepat", blurb: "TOKO CONTOH ASLINYA: \"Toska Serba Ada\" (Depok) — header toska segar, banner \"Belanja Hari Ini, Sampai Hari Ini Juga\", katalog kebutuhan harian & fashion dengan antar 2 jam." },
+        j131: { key: "real", label: "Kuning Grosir — Kuning Sembako", blurb: "TOKO CONTOH ASLINYA: \"Kuning Grosir\" (Jakarta) — header kuning keemasan, banner \"BELANJA HEMAT — Beras & minyak promo tiap Jumat\", katalog sembako & kebutuhan harian." },
+        j132: { key: "real", label: "Putih Minimal — Putih Minimalis Skincare", blurb: "TOKO CONTOH ASLINYA: \"Putih Minimal\" (Surabaya) — header hijau toska bersih bergaya minimalis, banner \"GLOWING DEALS — Serum & sunscreen diskon s.d. 40%\", katalog skincare & perawatan." },
+        j133: { key: "real", label: "Abu Elektronik — Abu Gadget", blurb: "TOKO CONTOH ASLINYA: \"Abu Elektronik\" (Jakarta) — header abu slate, banner \"TECH SALE — Aksesoris HP mulai Rp15 ribuan\", katalog smartwatch, tas laptop, dan aksesoris HP." },
+        j134: { key: "real", label: "Pelangi Kecil — Pastel Bayi & Anak", blurb: "TOKO CONTOH ASLINYA: \"Pelangi Kecil\" (Yogyakarta) — header pink pastel lembut, banner \"Koleksi Pastel Baru — Jumper, Dress Tulle & Stroller Pink\", katalog jumper bayi, bodysuit, dress tulle, stroller pink, dan tas kelinci." },
+        j135: { key: "real", label: "Marun Batik — Batik & Tradisional", blurb: "TOKO CONTOH ASLINYA: \"Marun Batik\" (Solo) — header marun klasik, banner \"BATIK DAY — Kain & kemeja batik diskon s.d. 35%\", katalog kain batik Mega Mendung, kemeja batik, dan tas batik." }
+      };
+      var TM_ITEMS = {
+        jam: ["https://ttgshop.github.io/ttg-toko-online/assets/img-7634d0163dae.jpg", "Jam Tangan Chrono", "Rp599.000"],
+        tas: ["https://ttgshop.github.io/ttg-toko-online/assets/img-780c71cd9447.jpg", "Tas Selempang Kulit", "Rp349.000"],
+        kaos: ["https://ttgshop.github.io/ttg-toko-online/assets/img-f2177326c031.jpg", "Kaos Polos Premium", "Rp89.000"],
+        hoodie: ["https://ttgshop.github.io/ttg-toko-online/assets/img-a6dbeceb8f2c.jpg", "Hoodie Fleece Hangat", "Rp189.000"],
+        topi: ["https://ttgshop.github.io/ttg-toko-online/assets/img-2f86879d7efb.jpg", "Topi Baseball", "Rp75.000"],
+        kopi: ["https://ttgshop.github.io/ttg-toko-online/assets/img-14e8f6faa542.jpg", "Kopi Arabika 200g", "Rp58.000"],
+        keripik: ["https://ttgshop.github.io/ttg-toko-online/assets/img-31ee96df1f2b.jpg", "Keripik Singkong Balado", "Rp15.000"],
+        sambal: ["https://ttgshop.github.io/ttg-toko-online/assets/img-cca565b8343b.png", "Sambal Rumahan Pedas", "Rp25.000"],
+        batik: ["https://ttgshop.github.io/ttg-toko-online/assets/img-3d1f6d85c365.jpg", "Kain Batik Tulis", "Rp145.000"]
+      };
+      function tmRealItem(it, main) {
+        var img = TM_ITEMS[it[0]][0];
+        return '<div class="tmr-item">' + (it[5] ? '<span class="tmr-disc">' + it[5] + '</span>' : '') +
+          '<img src="' + img + '" alt="" loading="lazy" /><div class="tmr-in">' +
+          '<div class="tmr-pn">' + it[1] + '</div>' +
+          '<div class="tmr-pp" style="color:' + main + '">' + it[2] + (it[3] ? '<s>' + it[3] + '</s>' : '') + '</div>' +
+          '<div class="tmr-pm">' + it[4] + '</div></div></div>';
+      }
+      function tmMini(it, main) {
+        return '<div class="tm-mini"><img src="' + TM_ITEMS[it[0]][0] + '" alt="" loading="lazy" />' +
+          '<div class="tm-mn">' + esc(it[1]) + '</div>' +
+          '<div class="tm-mp" style="color:' + main + '">' + it[2] + (it[3] ? '<s>' + it[3] + '</s>' : '') + '</div></div>';
+      }
+      /* FALLBACK thumbnail — mockup pendekatan layout khas tema, dipakai hanya
+         bila template toko contoh aslinya tidak tersedia. Thumbnail utama
+         sekarang rsThumbHTML() di bawah: salinan persis toko aslinya. */
+      function themeMockHTML(p) {
+        var ex = EXAMPLE_STORES[p.id]; if (!ex) return "";
+        var lay = (typeof DEMO_LAYOUT !== "undefined" && DEMO_LAYOUT[p.id]) || "banner";
+        var its = ex.items || [];
+        var xtra = (typeof DEMO_EXTRA !== "undefined" && DEMO_EXTRA[p.id]) || {};
+        var hd = '<div class="tm-hd"><span>' + esc(ex.name) + '</span><span class="tm-cart">Keranjang \u2022 ' + (ex.cart || 0) + '</span></div>';
+        var grid2 = '<div class="tm-grid2">' + its.slice(0, 4).map(function (it) { return tmMini(it, ex.main); }).join("") + '</div>';
+        if (lay === "flash") {
+          return '<div class="tmock tm-flash">' + hd +
+            '<div class="tm-count"><span>FLASH SALE 11.11</span><b>00.00 WIB</b></div>' +
+            '<div class="tm-banner"><div><b>' + esc(ex.promoT) + '</b><span>' + esc(ex.promoS) + '</span></div></div>' + grid2 + '</div>';
+        }
+        if (lay === "darkhero") {
+          var f = its[0];
+          return '<div class="tmock tm-hero1">' + hd +
+            '<div class="tm-heroimg"><img src="' + TM_ITEMS[f[0]][0] + '" alt="" loading="lazy" /></div>' +
+            '<div class="tm-heroinfo"><div class="tm-tag">' + esc(ex.theme.toUpperCase()) + '</div><b>' + esc(f[1]) + '</b><div class="tm-hp">' + f[2] + '</div><div class="tm-herobtn">Beli Sekarang</div></div>' +
+            '<div class="tm-thumbs">' + its.slice(1, 4).map(function (it) { return '<img src="' + TM_ITEMS[it[0]][0] + '" alt="" loading="lazy" />'; }).join("") + '</div></div>';
+        }
+        if (lay === "look") {
+          return '<div class="tmock tm-look"><div class="tm-lookmain"><img src="' + TM_ITEMS[its[0][0]][0] + '" alt="" loading="lazy" /><span>SALE 11.11</span></div>' +
+            '<div class="tm-lookside"><div class="tm-ed">' + esc(xtra.headline || ex.promoT) + '</div>' +
+            its.slice(1, 3).map(function (it) { return tmMini(it, ex.main); }).join("") + '</div></div>';
+        }
+        if (lay === "lux") {
+          var l = its[0];
+          return '<div class="tmock tm-lux"><div class="tm-brand">' + esc(ex.name.toUpperCase()) + '</div><div class="tm-rule"></div>' +
+            '<img src="' + TM_ITEMS[l[0]][0] + '" alt="" loading="lazy" /><div class="tm-ln">' + esc(l[1]) + '</div>' +
+            '<div class="tm-lp">' + l[2] + '</div><div class="tm-lbtn">LIHAT KOLEKSI</div></div>';
+        }
+        if (lay === "spec") {
+          return '<div class="tmock tm-spec">' + hd + '<div class="tm-search">Cari gadget, smartwatch, aksesoris...</div>' +
+            its.map(function (it) {
+              return '<div class="tm-specrow"><img src="' + TM_ITEMS[it[0]][0] + '" alt="" loading="lazy" /><div><div class="tm-sn">' + esc(it[1]) + '</div><div class="tm-ss">' + esc(it[4]) + '</div></div><div class="tm-sp">' + it[2] + '</div></div>';
+            }).join("") + '</div>';
+        }
+        if (lay === "landscape") {
+          var pt = xtra.promoT || ex.promoT, ps = xtra.promoS || ex.promoS;
+          return '<div class="tmock"><div class="tm-land"><div class="tm-lmain"><img src="' + TM_ITEMS[its[0][0]][0] + '" alt="" loading="lazy" />' +
+            '<div class="tm-lov"><b>' + esc(xtra.headline || ex.name) + '</b><span>Belanja Sekarang \u2192</span></div></div>' +
+            '<div class="tm-lside"><div class="tm-lpromo" style="background:linear-gradient(120deg,' + ex.dark + ',' + ex.main + ')"><b>' + esc(pt) + '</b><span>' + esc(ps) + '</span></div>' +
+            '<div class="tm-lminis"><div class="tm-lmini"><div class="st">\u2605\u2605\u2605\u2605\u2605</div><b>' + esc(xtra.rating || "4,9 dari 5") + '</b><span>' + esc(xtra.ratingSub || "") + '</span></div>' +
+            '<div class="tm-lmini"><b>' + esc(xtra.perk || "Promo") + '</b><span>' + esc(xtra.perkSub || "") + '</span></div></div></div></div></div>';
+        }
+        if (lay === "menu") {
+          return '<div class="tmock tm-menu"><div class="tm-mt">' + esc(ex.name.toUpperCase()) + '</div><div class="tm-ms">' + esc(ex.tag) + '</div>' +
+            its.map(function (it) {
+              return '<div class="tm-menurow"><img src="' + TM_ITEMS[it[0]][0] + '" alt="" loading="lazy" /><div><div class="tm-mn2">' + esc(it[1]) + '</div><div class="tm-md">' + esc(it[4]) + '</div></div><div class="tm-dots"></div><div class="tm-mp2">' + it[2] + '</div></div>';
+            }).join("") + '</div>';
+        }
+        if (lay === "cafe") {
+          var groups = (typeof DEMO_MENU !== "undefined" && DEMO_MENU[p.id]) || [];
+          return '<div class="tmock tm-cafe"><div class="tm-frame"><div class="tm-ct">' + esc(ex.name) + '</div><div class="tm-cs">PAPAN MENU KAFE</div>' +
+            '<div class="tm-cols">' + groups.map(function (g) {
+              return '<div>' + g.items.map(function (mi) { return '<div class="tm-ci"><span>' + esc(mi[1]) + '</span><b>' + mi[2] + '</b></div>'; }).join("") + '</div>';
+            }).join("") + '</div></div></div>';
+        }
+        if (lay === "chat") {
+          return '<div class="tmock tm-chat">' + hd + '<div class="tm-search">Cari kebutuhan harian...</div>' +
+            its.map(function (it) {
+              return '<div class="tm-chatrow"><img src="' + TM_ITEMS[it[0]][0] + '" alt="" loading="lazy" /><div><div class="tm-cn">' + esc(it[1]) + '</div><div class="tm-cp">' + it[2] + '</div></div><span class="tm-cb">Pesan</span></div>';
+            }).join("") + '</div>';
+        }
+        if (lay === "grosir") {
+          return '<div class="tmock tm-grosir"><div class="tm-gh"><span style="background:none;color:inherit;padding:0">' + esc(ex.name) + '</span><span>GROSIR</span></div>' +
+            '<table><tr><th>Produk</th><th>Harga</th></tr>' +
+            its.map(function (it) { return '<tr><td>' + esc(it[1]) + '</td><td>' + it[2] + '</td></tr>'; }).join("") + '</table></div>';
+        }
+        if (lay === "minimal") {
+          return '<div class="tmock tm-min"><div class="tm-mbrand">' + esc(ex.name.toUpperCase()) + '</div>' +
+            '<div class="tm-mtitle">' + esc(xtra.headline || ex.promoT) + '</div>' +
+            its.map(function (it) { return '<div class="tm-minrow"><div>' + esc(it[1]) + '</div><span>' + it[2] + '</span></div>'; }).join("") +
+            '<div class="tm-mfoot">' + esc(ex.tag) + '</div></div>';
+        }
+        if (lay === "sidebar") {
+          var cats = [];
+          its.forEach(function (it) { var c = TM_CAT[it[0]] || "Lainnya"; if (cats.indexOf(c) === -1) cats.push(c); });
+          return '<div class="tmock tm-side"><div class="tm-sbar"><b>' + esc(ex.name) + '</b><div class="on">Semua</div>' +
+            cats.map(function (c) { return '<div>' + esc(c) + '</div>'; }).join("") + '</div>' +
+            '<div class="tm-smain"><div class="tm-st">Katalog Produk</div>' + grid2 + '</div></div>';
+        }
+        if (lay === "story") {
+          var s1 = its[0], s2 = its[1] || its[0];
+          return '<div class="tmock tm-story"><div class="tm-card1"><img src="' + TM_ITEMS[s1[0]][0] + '" alt="" loading="lazy" /><span class="tm-sb">BARU</span>' +
+            '<div class="tm-si"><div class="tm-sn2">' + esc(s1[1]) + '</div><div class="tm-sp2">' + s1[2] + '</div></div></div>' +
+            '<div class="tm-card2"><img src="' + TM_ITEMS[s2[0]][0] + '" alt="" loading="lazy" /><div><div class="tm-sn2">' + esc(s2[1]) + '</div><div class="tm-sp2">' + s2[2] + '</div></div></div></div>';
+        }
+        if (lay === "klasik") {
+          return '<div class="tmock tm-klasik"><div class="tm-kh"><img src="' + TM_ITEMS[its[0][0]][0] + '" alt="" loading="lazy" />' +
+            '<div class="tm-kt"><b>' + esc(ex.name) + '</b><span>BATIK ASLI SOLO</span></div></div>' +
+            '<div class="tm-kgrid">' + its.slice(0, 4).map(function (it) {
+              return '<div class="tm-kitem"><img src="' + TM_ITEMS[it[0]][0] + '" alt="" loading="lazy" /><div class="tm-kn">' + esc(it[1]) + '</div><div class="tm-kp">' + it[2] + '</div></div>';
+            }).join("") + '</div></div>';
+        }
+        /* banner (default, Warung Hijau Segar) */
+        return '<div class="tmock tm-bannergrid">' + hd +
+          '<div class="tm-banner"><div style="flex:1"><b>' + esc(ex.promoT) + '</b><span>' + esc(ex.promoS) + '</span></div><img src="' + TM_ITEMS[its[0][0]][0] + '" alt="" loading="lazy" /></div>' + grid2 + '</div>';
+      }
+      /* Pratinjau kartu Toko Online: di toko pembeli, rsThumbHTML()
+         menampilkan pratinjau toko mini LIVE dari data toko contoh
+         (bukan gambar screenshot contoh-toko-*.webp yang brandingnya
+         salah). Aplikasi pemilik memakai render live yang sama lewat
+         themeMockHTML() di atas. */
+      function rsThumbHTML(p) {
+        return themeMockHTML(p);
+      }
+
       /* ================= PRODUK ================= */
       function renderProducts() {
         var q = ($("prodSearch").value || "").toLowerCase().trim();
@@ -6010,9 +6567,15 @@
         }
         $("productsList").innerHTML = list.map(function (p) {
           var img = imgURL(p.img);
-          var thumb = img
-            ? '<img class="p-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(p.name) + '" loading="lazy" onerror="prodImgErr(this)" />'
-            : prodPlaceholderHTML();
+          /* Kartu Toko Online yang punya data toko contoh tampil sebagai
+             pratinjau toko mini LIVE — sama seperti di toko pembeli —
+             bukan gambar screenshot dari kolom img. Produk kategori
+             lain tetap memakai gambar <img> seperti biasa. */
+          var thumb = (!p.fisik && p.cat === "Toko Online" && typeof EXAMPLE_STORES !== "undefined" && EXAMPLE_STORES[p.id])
+            ? '<div class="p-thumb p-tmock">' + rsThumbHTML(p) + '</div>'
+            : (img
+              ? '<img class="p-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(p.name) + '" loading="lazy" onerror="prodImgErr(this)" />'
+              : prodPlaceholderHTML());
           return '<div class="prod-card" data-pid="' + esc(p.id) + '">' + thumb +
             '<div class="p-main"><div class="p-name">' + esc(p.name) + "</div>" +
             '<div class="p-meta">' + (p.fisik ? "Thrifting" + (p.sub ? " · " + esc(p.sub) : "") + " · Stok: " + p.stock + " · Berat: " + p.weight + " kg" : "Jasa Online · Kategori: " + esc(p.cat)) + "</div>" +
