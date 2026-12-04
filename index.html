@@ -1060,6 +1060,48 @@
       var ORDERS_PER_PAGE = 20;
       var POLL_MS = 45000;
       var JASA_CATS = ["CV", "Undangan", "Pamflet", "Olah Data", "Transkrip", "PPT", "Edit Foto", "Toko Online"];
+      /* Kategori jasa tambahan yang dibuat pemilik sendiri dari form produk
+         (pilihan “Kategori Baru...”). Nama kategori barunya sendiri tersimpan
+         ke produknya (store_products.category) seperti kategori biasa; daftar
+         nama tambahannya juga dicatat di perangkat ini (kunci di bawah) supaya
+         tetap bisa dipilih lagi saat menambah produk berikutnya, bahkan bila
+         produk pertamanya sudah dihapus. allJasaCats menggabungkan kategori
+         bawaan + kategori dari produk yang ada + catatan perangkat ini. */
+      var NEW_CAT_VALUE = "__baru__";
+      var CUSTOM_CATS_KEY = "ttg_pemilik_custom_cats_v1";
+      function loadCustomCats() {
+        try {
+          var raw = localStorage.getItem(CUSTOM_CATS_KEY);
+          if (!raw) return [];
+          var arr = JSON.parse(raw);
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(function (c) { return typeof c === "string" && c.trim() && JASA_CATS.indexOf(c) < 0; });
+        } catch (e) { return []; }
+      }
+      function rememberCustomCat(name) {
+        var n = String(name || "").trim();
+        if (!n || JASA_CATS.indexOf(n) >= 0) return;
+        var list = loadCustomCats();
+        var lower = n.toLowerCase();
+        for (var i = 0; i < list.length; i++) if (list[i].toLowerCase() === lower) return;
+        list.push(n);
+        try { localStorage.setItem(CUSTOM_CATS_KEY, JSON.stringify(list)); } catch (e) {}
+      }
+      function allJasaCats(extra) {
+        var seen = {}, out = [];
+        function add(c) {
+          var n = String(c || "").trim();
+          if (!n || n === "Thrifting" || seen[n]) return;
+          seen[n] = true; out.push(n);
+        }
+        JASA_CATS.forEach(add);
+        if (typeof S !== "undefined" && S && Array.isArray(S.products)) {
+          S.products.forEach(function (p) { if (p && !p.fisik) add(p.cat); });
+        }
+        loadCustomCats().forEach(add);
+        if (extra) add(extra);
+        return out;
+      }
       var THRIFT_SUBS = ["Topi", "Jaket", "Baju", "Celana", "Sepatu", "Tas"];
       var DEFAULT_RATES = [
         { id: "jne", name: "JNE REG", note: "Layanan reguler dari Bogor · per 1 kg · Estimasi 2–4 hari kerja", prices: { jabodetabek: 10000, jawa: 15000, luarjawa: 35000 } },
@@ -5354,7 +5396,22 @@
       /* ================= PRODUK ================= */
       function renderProducts() {
         var q = ($("prodSearch").value || "").toLowerCase().trim();
-        var cat = $("prodCatFilter").value;
+        /* Pilihan filter kategori dibangun ulang dari semua kategori jasa
+           yang ada (bawaan + kategori baru buatan pemilik), supaya produk
+           berkategori baru bisa difilter juga di sini. Pilihan yang sedang
+           aktif dipertahankan; bila nilainya belum ada di daftar (mis. dari
+           posisi tersimpan saat aplikasi baru dibuka), diambil dari posisi
+           tersimpan itu. */
+        var catSel = $("prodCatFilter");
+        var prevCat = catSel.value;
+        var filterCats = allJasaCats();
+        catSel.innerHTML = '<option value="semua">Semua kategori</option>' + filterCats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + "</option>"; }).join("");
+        if (prevCat === "semua" || filterCats.indexOf(prevCat) >= 0) catSel.value = prevCat;
+        else {
+          var sv = loadViewState();
+          catSel.value = (sv && sv.prodCat && filterCats.indexOf(sv.prodCat) >= 0) ? sv.prodCat : "semua";
+        }
+        var cat = catSel.value;
         var kind = S.prodKind;
         var jasaN = S.products.filter(function (p) { return !p.fisik; }).length;
         var thrN = S.products.length - jasaN;
@@ -5415,12 +5472,18 @@
            perangkat — refresh tidak menghapusnya; draf hanya hilang bila
            pemilik menghapusnya sendiri atau produknya berhasil disimpan. */
         var draftKey = isNew ? "product-new" : "product-" + p.id;
+        var draftCatNew = "";
+        var draftWantsNew = false;
         var formDraft = draftLoad(draftKey);
         if (formDraft) {
           if (typeof formDraft.name === "string") p.name = formDraft.name;
           if (typeof formDraft.desc === "string") p.desc = formDraft.desc;
           if (typeof formDraft.img === "string") p.img = formDraft.img;
-          if (typeof formDraft.cat === "string" && formDraft.cat) p.cat = formDraft.cat;
+          if (typeof formDraft.cat === "string" && formDraft.cat) {
+            if (formDraft.cat === NEW_CAT_VALUE) draftWantsNew = true;
+            else p.cat = formDraft.cat;
+          }
+          if (typeof formDraft.catNew === "string") draftCatNew = formDraft.catNew;
           if (typeof formDraft.sub === "string" && formDraft.sub) p.sub = formDraft.sub;
           if (formDraft.price != null && formDraft.price !== "") p.price = Math.max(0, Number(formDraft.price) || 0);
           else if (formDraft.price === "") p.price = 0;
@@ -5428,12 +5491,14 @@
           if (formDraft.weight != null && formDraft.weight !== "") { var dw = parseFloat(formDraft.weight); if (!isNaN(dw)) p.weight = dw; }
           p.fisik = !!formDraft.fisik;
         }
-        var catOpts = JASA_CATS.map(function (c) { return '<option value="' + c + '"' + (p.cat === c ? " selected" : "") + ">" + c + "</option>"; }).join("");
+        var catOpts = allJasaCats(p.cat).map(function (c) { return '<option value="' + esc(c) + '"' + (p.cat === c && !draftWantsNew ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") +
+          '<option value="' + NEW_CAT_VALUE + '"' + (draftWantsNew ? " selected" : "") + ">Kategori Baru...</option>";
         var subOpts = THRIFT_SUBS.map(function (c) { return '<option value="' + c + '"' + (p.sub === c ? " selected" : "") + ">" + c + "</option>"; }).join("");
         openModal("<h3>" + (isNew ? "Tambah Produk" : "Edit Produk") + "</h3><p class='m-sub'>" + (isNew ? "Produk baru langsung tampil di toko pembeli setelah disimpan." : "Perubahan langsung berlaku di toko pembeli.") + "</p>" +
           '<div class="field"><label for="pfName">Nama produk</label><input class="input" id="pfName" type="text" value="' + esc(p.name) + '" /></div>' +
           '<div class="field"><label for="pfKind">Jenis produk</label><select class="input" id="pfKind"><option value="jasa"' + (!p.fisik ? " selected" : "") + '>Jasa Online</option><option value="thrifting"' + (p.fisik ? " selected" : "") + ">Thrifting (barang fisik)</option></select></div>" +
           '<div class="field" id="pfCatWrap"><label for="pfCat">Kategori jasa</label><select class="input" id="pfCat">' + catOpts + "</select></div>" +
+          '<div class="field hidden" id="pfCatNewWrap"><label for="pfCatNew">Nama kategori baru</label><input class="input" id="pfCatNew" type="text" placeholder="Ketik nama kategori baru…" value="' + esc(draftCatNew) + '" /><p class="hint">Kategori ini tersimpan ke produk dan langsung tampil sebagai kategori sendiri di toko pembeli. Setelah tersimpan, kategori ini bisa dipilih lagi untuk produk berikutnya.</p></div>' +
           '<div class="field hidden" id="pfSubWrap"><label for="pfSub">Sub-kategori thrifting</label><select class="input" id="pfSub">' + subOpts + "</select></div>" +
           '<div class="field"><label for="pfPrice">Harga (Rp) — kosongkan untuk “Tanya Harga”</label><input class="input" id="pfPrice" type="number" min="0" step="500" value="' + (p.price > 0 ? p.price : "") + '" placeholder="Kosong = Tanya Harga" /></div>' +
           '<div class="two-col hidden" id="pfFisikWrap"><div class="field"><label for="pfStock">Stok</label><input class="input" id="pfStock" type="number" min="0" step="1" value="' + p.stock + '" /></div>' +
@@ -5450,6 +5515,7 @@
             name: $("pfName") ? $("pfName").value : p.name,
             fisik: $("pfKind") ? $("pfKind").value === "thrifting" : !!p.fisik,
             cat: $("pfCat") ? $("pfCat").value : p.cat,
+            catNew: $("pfCatNew") ? $("pfCatNew").value : "",
             sub: $("pfSub") ? $("pfSub").value : p.sub,
             price: $("pfPrice") ? $("pfPrice").value : "",
             stock: $("pfStock") ? $("pfStock").value : "",
@@ -5458,17 +5524,25 @@
             img: pendingImg || ""
           });
         }
+        function syncCatNew() {
+          var show = $("pfKind").value !== "thrifting" && $("pfCat").value === NEW_CAT_VALUE;
+          $("pfCatNewWrap").classList.toggle("hidden", !show);
+        }
         function syncKind() {
           var fisik = $("pfKind").value === "thrifting";
           $("pfCatWrap").classList.toggle("hidden", fisik);
           $("pfSubWrap").classList.toggle("hidden", !fisik);
           $("pfFisikWrap").classList.toggle("hidden", !fisik);
+          syncCatNew();
         }
         syncKind();
         $("pfKind").addEventListener("change", syncKind);
         $("pfKind").addEventListener("change", persistDraft);
         ["pfName", "pfPrice", "pfStock", "pfWeight", "pfDesc"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("input", persistDraft); });
         ["pfCat", "pfSub"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("change", persistDraft); });
+        $("pfCat").addEventListener("change", syncCatNew);
+        var catNewEl = $("pfCatNew");
+        if (catNewEl) catNewEl.addEventListener("input", persistDraft);
         var clearProdDraft = $("mClearDraft");
         if (clearProdDraft) clearProdDraft.addEventListener("click", function () { draftClear(draftKey); closeModal(); toast("Draf form produk dihapus.", "ok"); });
         $("pfImgBtn").addEventListener("click", function () { $("pfImgFile").click(); });
@@ -5487,11 +5561,22 @@
           var name = $("pfName").value.trim();
           if (!name) { toast("Nama produk wajib diisi.", "err"); return; }
           var fisik = $("pfKind").value === "thrifting";
+          var finalCat = "Thrifting";
+          if (!fisik) {
+            if ($("pfCat").value === NEW_CAT_VALUE) {
+              finalCat = ($("pfCatNew") ? $("pfCatNew").value : "").trim();
+              if (!finalCat) { toast("Nama kategori baru wajib diisi — ketik nama kategorinya, atau pilih kategori yang sudah ada.", "err"); return; }
+              var existCats = allJasaCats();
+              for (var ci = 0; ci < existCats.length; ci++) {
+                if (existCats[ci].toLowerCase() === finalCat.toLowerCase()) { finalCat = existCats[ci]; break; }
+              }
+            } else finalCat = $("pfCat").value;
+          }
           var priceRaw = $("pfPrice").value.trim();
           var np = {
             id: isNew ? ("p" + Date.now().toString(36)) : p.id,
             name: name,
-            cat: fisik ? "Thrifting" : $("pfCat").value,
+            cat: finalCat,
             sub: fisik ? $("pfSub").value : "",
             price: priceRaw === "" ? 0 : Math.max(0, Number(priceRaw) || 0),
             stock: fisik ? Math.max(0, parseInt($("pfStock").value, 10) || 0) : 999,
@@ -5501,6 +5586,7 @@
           };
           var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
           saveProductRow(np).then(function () {
+            if (!np.fisik) rememberCustomCat(np.cat);
             if (isNew) S.products.push(np);
             else { var old = prodById(np.id); if (old) { for (var k in np) old[k] = np[k]; } }
             draftClear(draftKey);
