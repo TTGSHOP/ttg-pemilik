@@ -6522,6 +6522,31 @@
          (header, hero foto + kartu rating, kartu info, kolom cari) di layar
          selebar apa pun. */
       var RS_THUMB_KEY = { j17: "hijau", j18: "oranye", j19: "navy", j84: "pink", j85: "hitam", j86: "biru", j87: "ungu", j88: "merah", j89: "kopi", j90: "toska", j131: "kuning", j132: "putih", j133: "abu", j134: "pastel", j135: "marun" };
+      /* Kunci template toko contoh untuk sebuah produk. Jalur utama: dari id
+         produk (RS_THUMB_KEY) — sama seperti di toko pembeli. Jalur cadangan:
+         bila id tidak cocok (mis. produk pernah dibuat ulang sehingga id-nya
+         berubah, atau kategorinya tersimpan tidak persis "Toko Online"),
+         cocokkan nama produk terhadap tema / nama toko contohnya. Tanpa jalur
+         cadangan ini, kartu Pink/Ungu/Pastel di aplikasi pemilik jatuh ke
+         mockup themeMockHTML / gambar, padahal di toko pembeli produk yang
+         sama tampil sebagai toko mini lengkap dari template rs-tpl-*. */
+      function rsKeyFor(p) {
+        if (!p) return null;
+        var rk = RS_THUMB_KEY[p.id];
+        if (rk) return rk;
+        if (typeof EXAMPLE_STORES === "undefined") return null;
+        var nm = String(p.name || "").toLowerCase().replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").replace(/^tema\s+/, "");
+        if (!nm) return null;
+        for (var sid in EXAMPLE_STORES) {
+          var ex = EXAMPLE_STORES[sid];
+          var key = RS_THUMB_KEY[sid];
+          if (!key || !ex) continue;
+          var th = String(ex.theme || "").toLowerCase();
+          var sn = String(ex.name || "").toLowerCase();
+          if ((th && (nm === th || nm.indexOf(th) >= 0)) || (sn && nm.indexOf(sn) >= 0)) return key;
+        }
+        return null;
+      }
       var RSQ_W = 430;
       var rsqReady = {};
       function rsqExtract(text, rk) {
@@ -6584,7 +6609,7 @@
         st.appendChild(document.createTextNode(css + "\n"));
       }
       function rsThumbHTML(p) {
-        var rk = RS_THUMB_KEY[p.id];
+        var rk = rsKeyFor(p);
         if (rk) return '<div class="rs-thumb" data-rk="' + rk + '"></div>';
         return themeMockHTML(p);
       }
@@ -6689,11 +6714,13 @@
         }
         $("productsList").innerHTML = list.map(function (p) {
           var img = imgURL(p.img);
-          /* Kartu Toko Online yang punya data toko contoh tampil sebagai
-             pratinjau toko mini LIVE — sama seperti di toko pembeli —
-             bukan gambar screenshot dari kolom img. Produk kategori
-             lain tetap memakai gambar <img> seperti biasa. */
-          var thumb = (!p.fisik && p.cat === "Toko Online" && typeof EXAMPLE_STORES !== "undefined" && EXAMPLE_STORES[p.id])
+          /* Kartu produk tema Toko Online tampil sebagai pratinjau toko
+             mini LIVE dari template toko aslinya — sama seperti di toko
+             pembeli, yang memutuskan hanya dari kunci template produknya
+             (rsKeyFor: id produk, cadangan nama produk) — bukan gambar
+             screenshot dari kolom img dan bukan mockup. Produk lain tetap
+             memakai gambar <img> seperti biasa. */
+          var thumb = (!p.fisik && rsKeyFor(p))
             ? '<div class="p-thumb p-tmock">' + rsThumbHTML(p) + '</div>'
             : (img
               ? '<img class="p-thumb" src="' + esc(img) + '" alt="Gambar ' + esc(p.name) + '" loading="lazy" onerror="prodImgErr(this)" />'
@@ -6711,6 +6738,10 @@
           row.querySelector('[data-pact="edit"]').addEventListener("click", function () { openProductForm(p); });
           row.querySelector('[data-pact="del"]').addEventListener("click", function () { deleteProduct(p); });
         });
+        /* Hidrasi pratinjau toko mini langsung di sini juga (selain lewat
+           MutationObserver) supaya kartu Pink/Ungu/Pastel & tema lain selalu
+           terisi template rs-tpl-* aslinya begitu daftar selesai digambar. */
+        hydrateThumbs();
       }
       function openProductForm(p) {
         var isNew = !p;
