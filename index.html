@@ -298,6 +298,8 @@
       .hasil-link{font-size:13.5px;font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
       .hasil-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
       .hasil-none{font-size:13px;color:var(--ink-3);margin:3px 0 0}
+      .hasil-slot{margin-top:9px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe}
+      .hasil-slot-label{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
       .wa-deliv-items{margin-top:9px;background:#fff;border:1px solid #1d7a4f;border-radius:10px;padding:9px 11px;font-size:13.5px}
       .wa-deliv-items .wd-title{font-weight:800;color:#145c3a;margin-bottom:3px}
       .wa-deliv-items ul{margin:0;padding:0;list-style:none}
@@ -2192,20 +2194,39 @@
          termasuk — barang fisik tidak punya file hasil per barang.
          File/tautan hasil tersimpan di item itu sendiri sebagai
          items[].hasil = { name, data, url }: data berisi data URL
-         base64 untuk file yang diunggah, url berisi tautan hasil. */
+         base64 untuk file yang diunggah, url berisi tautan hasil.
+         Tiap barang mendukung DUA file hasil: slot 1 di items[].hasil
+         dan slot 2 di items[].hasil2 — mis. hasil Olah Data berupa
+         file Excel (slot 1) dan file PDF (slot 2). Kedua slot dikelola
+         sendiri-sendiri (lampirkan/unduh/ganti/hapus per slot) dan
+         toko pembeli menampilkan keduanya dengan tombol unduh
+         masing-masing. */
       var FILE_RESULT_CATS = ["CV", "Undangan", "Pamflet", "Olah Data", "Transkrip", "PPT", "Edit Foto", "Toko Online"];
       function isFileResultItem(it, o) {
         if (!it) return false;
         if (itemKindOf(it, o) !== "jasa") return false;
         return FILE_RESULT_CATS.indexOf(itemCatOf(it)) >= 0;
       }
-      /* Lampiran hasil sebuah item, dinormalisasi; null bila belum ada
-         file maupun tautan yang tersimpan. */
-      function itemHasil(it) {
-        var hs = it && it.hasil;
+      /* Lampiran hasil sebuah item pada satu slot (1 = items[].hasil,
+         2 = items[].hasil2), dinormalisasi; null bila belum ada file
+         maupun tautan yang tersimpan di slot itu. */
+      function itemHasilSlot(it, slot) {
+        var hs = it && (slot === 2 ? it.hasil2 : it.hasil);
         if (!hs || typeof hs !== "object") return null;
         if (!hs.data && !hs.url) return null;
         return { name: hs.name || "", data: hs.data || "", url: hs.url || "" };
+      }
+      function itemHasil(it) { return itemHasilSlot(it, 1); }
+      function itemHasil2(it) { return itemHasilSlot(it, 2); }
+      /* Ikon berkas menurut ekstensi nama file hasil: Excel untuk
+         xlsx/xls/csv, PDF untuk pdf, gambar untuk data URL gambar,
+         klip kertas untuk sisanya. */
+      function hasilFileIcon(hs) {
+        var n = ((hs && hs.name) || "").toLowerCase();
+        if (/\.(xlsx|xls|csv)$/.test(n)) return "📊 ";
+        if (/\.pdf$/.test(n)) return "📄 ";
+        if (hs && hs.data && hs.data.indexOf("data:image/") === 0) return "🖼️ ";
+        return "📎 ";
       }
       /* ================= PESANAN CAMPURAN (1 PAKET) =================
          Satu nomor TB bisa berisi jasa DAN thrifting sekaligus ("1 paket").
@@ -2449,46 +2470,56 @@
       /* Blok "File Hasil per Barang" di detail pesanan: satu baris untuk
          tiap barang jasa online yang hasilnya berupa file/tautan (semua
          kategori di FILE_RESULT_CATS — lihat isFileResultItem, termasuk
-         jasa jalur WhatsApp). Barang yang sudah punya lampiran
-         menampilkan file/tautannya beserta tombol Unduh, "Kirim Ulang /
-         Ganti File", dan Hapus — tombol kirim ulang itu SELALU tampil
-         selama ada lampiran, apa pun status pesanannya dan termasuk
-         setelah ada permintaan revisi, supaya pemilik bisa mengirim
-         ulang (mengganti) file hasil per barang kapan saja; yang belum
+         jasa jalur WhatsApp). Tiap barang punya DUA slot file hasil
+         (slot 1 = items[].hasil, slot 2 = items[].hasil2 — mis. file
+         Excel dan file PDF untuk Olah Data) yang dikelola
+         sendiri-sendiri. Slot yang sudah punya lampiran menampilkan
+         file/tautannya beserta tombol Unduh, "Kirim Ulang / Ganti
+         File", dan Hapus — tombol kirim ulang itu SELALU tampil selama
+         ada lampiran, apa pun status pesanannya dan termasuk setelah
+         ada permintaan revisi, supaya pemilik bisa mengirim ulang
+         (mengganti) file hasil per barang kapan saja; slot yang belum
          punya menampilkan tombol "Lampirkan File Hasil".
          Thrifting tidak muncul di blok ini. */
+      function hasilSlotHtml(it, idx, slot) {
+        var hs = itemHasilSlot(it, slot);
+        var r = '<div class="hasil-slot"><div class="hasil-slot-label">File Hasil ' + slot + (slot === 1 ? " — mis. Excel" : " — mis. PDF") + "</div>";
+        if (hs) {
+          r += '<div class="hasil-file">';
+          if (hs.data && hs.data.indexOf("data:image/") === 0) {
+            r += '<img class="hasil-thumb" src="' + esc(hs.data) + '" alt="File hasil ' + slot + " " + esc(it.name || "Item") + '" data-hasil-view="' + idx + '" loading="lazy" />';
+          }
+          if (hs.data) r += '<span class="hasil-file-name">' + hasilFileIcon(hs) + esc(hs.name || "File hasil") + "</span>";
+          if (hs.url) r += '<a class="hasil-link" href="' + esc(hs.url) + '" target="_blank" rel="noopener">Buka tautan hasil ↗</a>';
+          r += "</div>";
+          r += '<div class="hasil-actions">' +
+            (hs.data ? '<button class="btn small" type="button" data-hasil-act="download" data-hasil-idx="' + idx + '" data-hasil-slot="' + slot + '">Unduh File</button>' : "") +
+            '<button class="btn gold small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '" data-hasil-slot="' + slot + '">Kirim Ulang / Ganti File</button>' +
+            '<button class="btn ghost-danger small" type="button" data-hasil-act="remove" data-hasil-idx="' + idx + '" data-hasil-slot="' + slot + '">Hapus</button></div>';
+        } else {
+          r += '<p class="hasil-none">Belum ada file hasil ' + slot + " untuk barang ini.</p>" +
+            '<div class="hasil-actions"><button class="btn gold small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '" data-hasil-slot="' + slot + '">Lampirkan File Hasil ' + slot + "</button></div>";
+        }
+        r += "</div>";
+        return r;
+      }
       function itemHasilBlockHtml(o) {
         var rows = [];
         (o.items || []).forEach(function (it, idx) {
           if (!isFileResultItem(it, o)) return;
-          var hs = itemHasil(it);
           var r = '<div class="hasil-row"><div class="hasil-name">' + esc(it.name || "Item") + " ×" + (Number(it.qty) || 1) + "</div>";
           if (itemRevisionPending(it)) {
             var pendTxt = (typeof it.revisionPending === "string" && it.revisionPending) ? it.revisionPending : "";
             r += '<p style="background:var(--amber-soft);border-radius:9px;padding:8px 10px;margin-top:6px;font-size:13.5px"><b>⏳ Revisi menunggu untuk barang ini:</b>' + (pendTxt ? " " + esc(pendTxt) : "") + ' — kirim ulang file hasil barang ini; begitu tersimpan, status revisi menunggunya otomatis terhapus dan pembeli bisa meminta revisi berikutnya.</p>';
           }
-          if (hs) {
-            r += '<div class="hasil-file">';
-            if (hs.data && hs.data.indexOf("data:image/") === 0) {
-              r += '<img class="hasil-thumb" src="' + esc(hs.data) + '" alt="File hasil ' + esc(it.name || "Item") + '" data-hasil-view="' + idx + '" loading="lazy" />';
-            }
-            if (hs.data) r += '<span class="hasil-file-name">📎 ' + esc(hs.name || "File hasil") + "</span>";
-            if (hs.url) r += '<a class="hasil-link" href="' + esc(hs.url) + '" target="_blank" rel="noopener">Buka tautan hasil ↗</a>';
-            r += "</div>";
-            r += '<div class="hasil-actions">' +
-              (hs.data ? '<button class="btn small" type="button" data-hasil-act="download" data-hasil-idx="' + idx + '">Unduh File</button>' : "") +
-              '<button class="btn gold small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '">Kirim Ulang / Ganti File</button>' +
-              '<button class="btn ghost-danger small" type="button" data-hasil-act="remove" data-hasil-idx="' + idx + '">Hapus</button></div>';
-          } else {
-            r += '<p class="hasil-none">Belum ada file hasil untuk barang ini.</p>' +
-              '<div class="hasil-actions"><button class="btn gold small" type="button" data-hasil-act="attach" data-hasil-idx="' + idx + '">Lampirkan File Hasil</button></div>';
-          }
+          r += hasilSlotHtml(it, idx, 1);
+          r += hasilSlotHtml(it, idx, 2);
           r += "</div>";
           rows.push(r);
         });
         if (!rows.length) return "";
         return '<div class="detail-block"><h4>File Hasil per Barang</h4>' +
-          '<p style="margin-bottom:2px">Lampirkan file hasil (gambar/PDF) atau tautan hasil untuk tiap barang di bawah ini. Lampiran tersimpan di pesanan ini dan bisa dikirim ulang (diganti) atau dihapus kapan saja — termasuk setelah pembeli meminta revisi.</p>' +
+          '<p style="margin-bottom:2px">Tiap barang bisa punya <b>2 file hasil</b> (mis. file Excel dan file PDF) atau tautan hasil. Lampirkan dan kelola kedua file untuk tiap barang di bawah ini — lampiran tersimpan di pesanan ini dan bisa dikirim ulang (diganti) atau dihapus kapan saja, termasuk setelah pembeli meminta revisi. Pembeli melihat kedua file itu di pesanannya, masing-masing dengan tombol unduhnya.</p>' +
           (o.revisionPending ? '<p style="background:var(--amber-soft);border-radius:9px;padding:9px 11px;margin-top:8px"><b>Pembeli meminta revisi:</b> ' + esc(o.revisionPending) + ' — kirim ulang file hasil barang yang direvisi dengan tombol <b>Kirim Ulang / Ganti File</b> pada barang itu; file baru menggantikan file yang lama, dan status revisi menunggu barang itu otomatis terhapus begitu file baru tersimpan.</p>' : "") +
           rows.join("") + "</div>";
       }
@@ -2698,17 +2729,20 @@
           card.querySelectorAll("[data-inv-photo]").forEach(function (im) {
             im.addEventListener("click", function () { openViewer(im.getAttribute("src")); });
           });
-          /* File hasil per barang: tombol Lampirkan/Ganti membuka dialog
-             lampiran, Hapus melepas lampiran, Unduh mengunduh file yang
-             tersimpan, dan ketuk thumbnail gambar memperbesarnya. */
+          /* File hasil per barang (2 slot per barang): tombol
+             Lampirkan/Ganti membuka dialog lampiran slot itu, Hapus
+             melepas lampiran slot itu, Unduh mengunduh file slot itu
+             yang tersimpan, dan ketuk thumbnail gambar
+             memperbesarnya. */
           card.querySelectorAll("[data-hasil-act]").forEach(function (btn) {
             btn.addEventListener("click", function () {
               var idx = Number(btn.getAttribute("data-hasil-idx"));
+              var slot = Number(btn.getAttribute("data-hasil-slot")) === 2 ? 2 : 1;
               var act = btn.getAttribute("data-hasil-act");
-              if (act === "attach") openItemHasilDialog(o, idx);
-              else if (act === "remove") removeItemHasil(o, idx);
+              if (act === "attach") openItemHasilDialog(o, idx, slot);
+              else if (act === "remove") removeItemHasil(o, idx, slot);
               else if (act === "download") {
-                var hs = itemHasil((o.items || [])[idx]);
+                var hs = itemHasilSlot((o.items || [])[idx], slot);
                 if (hs && hs.data) downloadDataURL(hs.data, hs.name || "file-hasil");
               }
             });
@@ -4110,20 +4144,23 @@
           toast("Gagal menyimpan status item: " + (e && e.message ? e.message : e), "err");
         });
       }
-      /* Simpan/hapus lampiran hasil SATU item (items[].hasil) dengan
+      /* Simpan/hapus lampiran hasil SATU item pada SATU slot
+         (slot 1 = items[].hasil, slot 2 = items[].hasil2) dengan
          update tertarget HANYA kolom items (saveOrderItemsOnly) — bukan
          saveOrder seluruh baris — supaya kolom lain pesanan (bukti bayar,
          status bayar, delivery, dll.) tidak tertimpa salinan lama di
          memori. Pesanan diambil ulang dari daftar terkini lebih dulu,
-         dan nilai lama dikembalikan bila simpan gagal. */
-      function saveItemHasil(o, idx, hasil) {
+         dan nilai lama slot itu dikembalikan bila simpan gagal; slot
+         satunya tidak disentuh. */
+      function saveItemHasil(o, idx, hasil, slot) {
+        var field = slot === 2 ? "hasil2" : "hasil";
         var target = orderById(o.id) || o;
         var it = (target.items || [])[idx];
         if (!it) return Promise.reject(new Error("Barang tidak ditemukan di pesanan ini."));
-        var hadPrev = Object.prototype.hasOwnProperty.call(it, "hasil");
-        var prev = it.hasil;
+        var hadPrev = Object.prototype.hasOwnProperty.call(it, field);
+        var prev = it[field];
         var revSnap = snapshotRevisionState(target, it);
-        if (hasil) it.hasil = hasil; else delete it.hasil;
+        if (hasil) it[field] = hasil; else delete it[field];
         /* Mengirim (ulang) file hasil untuk barang yang sedang menunggu
            revisi berarti revisinya sudah dikerjakan: status revisi
            menunggu barang itu dihapus (di item), dan bila tidak ada
@@ -4147,32 +4184,36 @@
         var p = saveOrderItemsOnly(target);
         if (info.orderRevisionCleared) p = p.then(function () { return saveOrderRevisionOnly(target); });
         return p.then(function () { return info; }).catch(function (e) {
-          if (hadPrev) it.hasil = prev; else delete it.hasil;
+          if (hadPrev) it[field] = prev; else delete it[field];
           restoreRevisionState(target, it, revSnap);
           throw e;
         });
       }
-      /* Dialog "Lampirkan File Hasil" untuk satu barang: pemilik bisa
-         mengunggah file (gambar/PDF, maks. 5 MB — disimpan sebagai data
-         URL base64) atau menempel tautan hasil (mis. link undangan;
-         untuk Toko Online tautannya berupa link toko, sedangkan login
-         pemilik tetap dikirim lewat WhatsApp seperti biasa).
-         Isian tautan disimpan sebagai draf di perangkat, mengikuti pola
-         form pemilik lain; pilihan file tidak bisa disimpan peramban. */
-      function openItemHasilDialog(o, idx) {
+      /* Dialog "Lampirkan File Hasil" untuk satu barang pada satu slot
+         (tiap barang punya 2 slot file hasil — mis. slot 1 file Excel,
+         slot 2 file PDF): pemilik bisa mengunggah file (gambar/PDF/
+         Excel, maks. 5 MB — disimpan sebagai data URL base64) atau
+         menempel tautan hasil (mis. link undangan; untuk Toko Online
+         tautannya berupa link toko, sedangkan login pemilik tetap
+         dikirim lewat WhatsApp seperti biasa).
+         Isian tautan disimpan sebagai draf di perangkat (terpisah per
+         slot), mengikuti pola form pemilik lain; pilihan file tidak
+         bisa disimpan peramban. */
+      function openItemHasilDialog(o, idx, slot) {
+        slot = slot === 2 ? 2 : 1;
         var it = (o.items || [])[idx];
         if (!it) return;
-        var cur = itemHasil(it) || { name: "", data: "", url: "" };
-        var draftKey = "itemhasil-" + o.id + "-" + idx;
+        var cur = itemHasilSlot(it, slot) || { name: "", data: "", url: "" };
+        var draftKey = "itemhasil-" + o.id + "-" + idx + "-" + slot;
         var formDraft = draftLoad(draftKey);
         var initUrl = (formDraft && typeof formDraft.url === "string") ? formDraft.url : (cur.url || "");
         var catHasil = itemCatOf(it);
         var contohTautan = catHasil === "Toko Online" ? "link toko" : (catHasil === "Undangan" ? "link undangan online" : "tautan hasil");
         var catatanToko = catHasil === "Toko Online" ? " Login pemilik tetap dikirim lewat WhatsApp seperti biasa." : "";
-        openModal("<h3>" + ((cur.data || cur.url) ? "Kirim Ulang / Ganti File Hasil" : "Lampirkan File Hasil") + "</h3>" +
-          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>. Unggah file hasil (gambar/PDF) atau tempel tautan hasil, mis. " + esc(contohTautan) + " — isi salah satu saja sudah cukup." + ((cur.data || cur.url) ? " File/tautan baru yang disimpan menggantikan yang lama." : "") + esc(catatanToko) + "</p>" +
+        openModal("<h3>" + ((cur.data || cur.url) ? "Kirim Ulang / Ganti File Hasil " : "Lampirkan File Hasil ") + slot + "</h3>" +
+          "<p class='m-sub'>Pesanan <b>" + esc(o.no) + "</b> — barang: <b>" + esc(it.name || "Item") + "</b>, file hasil <b>" + slot + " dari 2</b>" + (slot === 1 ? " (mis. file Excel)" : " (mis. file PDF)") + ". Unggah file hasil (gambar/PDF/Excel) atau tempel tautan hasil, mis. " + esc(contohTautan) + " — isi salah satu saja sudah cukup." + ((cur.data || cur.url) ? " File/tautan baru yang disimpan menggantikan yang lama di slot ini; file hasil " + (slot === 1 ? "2" : "1") + " tidak berubah." : "") + esc(catatanToko) + "</p>" +
           (cur.data ? '<p class="hint">File terlampir saat ini: <b>' + esc(cur.name || "File hasil") + "</b> — pilih file baru hanya bila ingin menggantinya.</p>" : (cur.url ? '<p class="hint">Tautan hasil saat ini: <b>' + esc(cur.url) + "</b> — pilih file baru atau ubah tautannya untuk mengirim ulang.</p>" : "")) +
-          '<div class="field"><label for="ihFile">Upload file hasil (gambar/PDF, maks. 5 MB)</label><input class="input" id="ihFile" type="file" accept="image/*,.pdf,application/pdf" /></div>' +
+          '<div class="field"><label for="ihFile">Upload file hasil ' + slot + ' (gambar/PDF/Excel, maks. 5 MB)</label><input class="input" id="ihFile" type="file" accept="image/*,.pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></div>' +
           '<div class="field"><label for="ihUrl">Atau tautan hasil' + (catHasil === "Toko Online" ? " (link toko)" : "") + '</label><input class="input" id="ihUrl" type="url" inputmode="url" placeholder="https://…" value="' + esc(initUrl) + '" /></div>' +
           '<div class="modal-actions"><button class="btn" id="mCancel" type="button">Batal</button><button class="btn gold" id="mOk" type="button">' + ((cur.data || cur.url) ? "Kirim Ulang File Hasil" : "Simpan File Hasil") + "</button></div>");
         $("mCancel").addEventListener("click", closeModal);
@@ -4186,10 +4227,10 @@
           var build = f
             ? fileToDataURL(f, 0).then(function (d) { return { name: f.name, data: d, url: url }; })
             : Promise.resolve({ name: cur.name || "", data: cur.data || "", url: url });
-          build.then(function (hasil) { return saveItemHasil(o, idx, hasil); }).then(function (info) {
+          build.then(function (hasil) { return saveItemHasil(o, idx, hasil, slot); }).then(function (info) {
             draftClear(draftKey);
             closeModal();
-            toast("File hasil untuk “" + (it.name || "Item") + "” tersimpan di pesanan " + (o.no || "") + "." +
+            toast("File hasil " + slot + " untuk “" + (it.name || "Item") + "” tersimpan di pesanan " + (o.no || "") + "." +
               (info && info.revisionCleared ? " Status revisi menunggu barang ini sudah dihapus — pembeli sekarang bisa meminta revisi berikutnya." : ""), "ok");
             rerenderOrderViews();
           }).catch(function (e) {
@@ -4199,17 +4240,19 @@
           });
         });
       }
-      /* Lepas lampiran hasil satu barang dari pesanannya (setelah
-         konfirmasi), tetap lewat update tertarget kolom items. */
-      function removeItemHasil(o, idx) {
+      /* Lepas lampiran hasil satu barang pada satu slot dari
+         pesanannya (setelah konfirmasi), tetap lewat update
+         tertarget kolom items; slot satunya tidak disentuh. */
+      function removeItemHasil(o, idx, slot) {
+        slot = slot === 2 ? 2 : 1;
         var it = (o.items || [])[idx];
-        var hs = itemHasil(it);
+        var hs = itemHasilSlot(it, slot);
         if (!it || !hs) return;
-        confirmModal("Hapus file hasil?", "Lampiran hasil untuk <b>" + esc(it.name || "Item") + "</b> pada pesanan <b>" + esc(o.no) + "</b> (" + esc(hs.name || hs.url || "tautan hasil") + ") akan dilepas dari pesanan ini.", "Ya, Hapus", "danger", function (btn) {
+        confirmModal("Hapus file hasil " + slot + "?", "Lampiran file hasil " + slot + " untuk <b>" + esc(it.name || "Item") + "</b> pada pesanan <b>" + esc(o.no) + "</b> (" + esc(hs.name || hs.url || "tautan hasil") + ") akan dilepas dari pesanan ini. File hasil " + (slot === 1 ? "2" : "1") + " barang ini tidak ikut terhapus.", "Ya, Hapus", "danger", function (btn) {
           btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menghapus…';
-          saveItemHasil(o, idx, null).then(function () {
+          saveItemHasil(o, idx, null, slot).then(function () {
             closeModal();
-            toast("File hasil “" + (it.name || "Item") + "” dihapus dari pesanan " + (o.no || "") + ".", "ok");
+            toast("File hasil " + slot + " “" + (it.name || "Item") + "” dihapus dari pesanan " + (o.no || "") + ".", "ok");
             rerenderOrderViews();
           }).catch(function (e) {
             closeModal();
