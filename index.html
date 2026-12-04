@@ -652,11 +652,6 @@
             <p class="visit-note" id="visitNote">Memuat data pengunjung…</p>
           </div>
           <div class="panel">
-            <h3>Perlu ditangani</h3>
-            <p class="p-sub">Hal-hal yang menunggu tindakanmu sebagai penjual.</p>
-            <div id="todoList"><div class="loading-box"><span class="spin dark"></span> Memuat data toko…</div></div>
-          </div>
-          <div class="panel">
             <h3>Pesanan terbaru</h3>
             <p class="p-sub">Pesanan yang paling baru masuk dari toko pembeli.</p>
             <div id="dashOrders"></div>
@@ -2151,41 +2146,11 @@
         var jasaN = S.products.filter(function (p) { return !p.fisik; }).length;
         var thrN = S.products.length - jasaN;
         $("statProductsNote").textContent = jasaN + " jasa online · " + thrN + " thrifting";
-        var baru = S.orders.filter(function (o) { return o.status === "Baru"; }).length;
         var unseenN = Object.keys(S.unseen).filter(function (id) { var o = orderById(id); return o && o.status !== "Dibatalkan"; }).length;
         $("statNew").textContent = unseenN;
         $("statNewCard").classList.toggle("alert", unseenN > 0);
         var omzet = S.orders.reduce(function (s, o) { return s + (o.payStatus === "Sudah Bayar" && o.status !== "Dibatalkan" ? (Number(o.total) || 0) : 0); }, 0);
         $("statOmzet").textContent = rp(omzet);
-
-        var todos = [];
-        var menunggu = S.orders.filter(function (o) { return o.payStatus === "Menunggu Verifikasi" && o.status !== "Dibatalkan"; });
-        if (menunggu.length) todos.push({ n: menunggu.length, t: "bukti pembayaran menunggu verifikasi", s: "Cek buktinya, lalu tandai Sudah Bayar atau Tolak.", act: "orders", stage: "menunggu", tab: "aktif" });
-        var refund = S.orders.filter(function (o) { return o.refundReq === "Diminta"; });
-        if (refund.length) todos.push({ n: refund.length, t: "permintaan refund dari pembeli", s: "Setujui atau tolak dari detail pesanan.", act: "orders", stage: "refund", tab: "aktif" });
-        var revisi = S.orders.filter(function (o) { return !!o.revisionPending; });
-        if (revisi.length) todos.push({ n: revisi.length, t: "permintaan revisi hasil jasa", s: "Upload hasil revisi lalu tandai selesai.", act: "orders", stage: "semua", tab: "selesai" });
-        var lewat = S.orders.filter(isOverdue);
-        if (lewat.length) todos.push({ n: lewat.length, t: "pesanan lewat batas bayar 1×24 jam", s: "Bisa dibatalkan dari detail pesanan.", act: "orders", stage: "lewat", tab: "aktif" });
-        if (baru > 0) todos.push({ n: baru, t: "pesanan berstatus Baru", s: "Segera diproses supaya pembeli tidak menunggu.", act: "orders", stage: "Baru", tab: "aktif" });
-        if (S.unseenChat > 0) todos.push({ n: S.unseenChat, t: "pesan chat belum dibaca", s: "Balas dari menu Live Chat.", act: "chat", stage: "" });
-
-        if (!S.booted) { /* biarkan loading */ }
-        else if (!todos.length) {
-          $("todoList").innerHTML = '<p style="margin:6px 0;color:var(--ink-2)">Semua beres — tidak ada yang menunggu tindakan. 🎉</p>';
-        } else {
-          $("todoList").innerHTML = todos.map(function (td, i) {
-            return '<div class="todo-row"><div class="t-txt"><b>' + td.n + " " + esc(td.t) + "</b><span>" + esc(td.s) + '</span></div>' +
-              '<button class="btn small" type="button" data-todo="' + i + '">Buka</button></div>';
-          }).join("");
-          $("todoList").querySelectorAll("[data-todo]").forEach(function (b) {
-            b.addEventListener("click", function () {
-              var td = todos[Number(b.getAttribute("data-todo"))];
-              if (td.act === "orders") { S.orderTab = td.tab || "aktif"; S.orderPage = 1; $("orderStageFilter").value = td.stage || "semua"; renderOrders(); }
-              switchView(td.act);
-            });
-          });
-        }
 
         var recent = S.orders.slice(0, 5);
         $("dashOrders").innerHTML = recent.length ? recent.map(function (o) { return orderCardHtml(o, true); }).join("") :
