@@ -548,6 +548,24 @@
       .month-card .mc-stats{display:flex;gap:14px;flex-wrap:wrap;margin-top:7px;font-size:13px;color:var(--ink-2)}
       .month-card .mc-stats b{color:var(--ink)}
       .month-card .mc-dl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+      /* ---------- Laporan Kerja Sama (bagi hasil mitra) ---------- */
+      .mitra-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+      .mitra-card .mt-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+      .mitra-card .mt-cat{font-weight:800;color:var(--navy);font-size:16.5px}
+      .mitra-card .mt-total{margin-left:auto;font-weight:800;color:var(--navy);font-size:17px;white-space:nowrap}
+      .mitra-card .mt-who{font-size:13px;color:var(--ink-2);margin-top:3px}
+      .mitra-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0 4px}
+      .mitra-form .field{margin:0;flex:1;min-width:150px}
+      .mitra-form .field.f-pct{flex:0 1 150px;min-width:120px}
+      .mitra-items{margin-top:6px}
+      .mitra-sum{margin-top:10px;border-top:1.5px solid var(--navy-2);padding-top:10px}
+      .mitra-sum .ms-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:14px;color:var(--ink-2)}
+      .mitra-sum .ms-row b{color:var(--ink);white-space:nowrap}
+      .mitra-sum .ms-row.ms-pay{font-size:15.5px;font-weight:800;color:var(--navy)}
+      .mitra-sum .ms-row.ms-pay b{color:var(--navy)}
+      .mitra-status{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+      .chip.mitra-belum{background:var(--amber-soft);color:var(--amber)}
+      .chip.mitra-sudah{background:var(--green-soft);color:var(--green)}
 
       /* ---------- Gerbang muat awal (anti loncat saat refresh) ----------
          Selama class "booting" masih terpasang, login & aplikasi disembunyikan dan
@@ -827,6 +845,10 @@
           <h3 style="color:var(--navy);font-size:16.5px;margin:20px 0 4px">Hasil per Bulan</h3>
           <p style="color:var(--ink-2);font-size:13.5px;margin:0 0 12px">Ringkasan tiap bulan — ketuk tombol unduh di bulan yang kamu mau untuk mengambil file pembukuannya.</p>
           <div id="repMonthList"></div>
+
+          <h3 style="color:var(--navy);font-size:16.5px;margin:22px 0 4px">Laporan Kerja Sama</h3>
+          <p style="color:var(--ink-2);font-size:13.5px;margin:0 0 12px">Bagi hasil dengan mitra, dihitung per kategori produk dari pesanan <b>Sudah Bayar</b> pada bulan yang dipilih di atas — sama seperti omzet. Isi nama mitra dan persentase bagian TTG untuk tiap kategori (bawaan 10%); keduanya tersimpan, jadi bulan berikutnya tidak perlu diisi ulang. Setelah kamu membayar bagian mitra, tandai statusnya di kartu kategorinya.</p>
+          <div id="repPartnerList"></div>
         </section>
 
         <!-- ===== PRODUCTS ===== -->
@@ -1145,7 +1167,10 @@
         /* Konsinyasi — pendaftaran titip produk dari Live Chat */
         konsStatus: {}, konsDetailCache: {}, konsFetching: {}, openKonsId: null, konsFilter: "semua", konsStatusRemoteJson: null,
         /* Daftar Blokir — nomor pembeli yang diblokir (store_blocked_buyers) */
-        blockedBuyers: [], blockedLoaded: false
+        blockedBuyers: [], blockedLoaded: false,
+        /* Laporan Kerja Sama — mitra per kategori { nama, persen } dan status
+           sudah dibayar per kategori+bulan; tersimpan di perangkat + metadata akun */
+        mitraPartners: {}, mitraPaid: {}, mitraRemoteJson: null
       };
 
       /* ================= POSISI TAMPILAN (menetap saat refresh) ================= */
@@ -1870,6 +1895,10 @@
            yang diubah pemilik tidak hilang saat refresh. */
         loadKonsStatus();
         mergeRemoteKonsStatus(user);
+        /* Data mitra Laporan Kerja Sama: pola simpan yang sama — perangkat
+           dulu, lalu gabung salinan dari metadata akun. */
+        loadMitra();
+        mergeRemoteMitra(user);
         /* 1) Putuskan & pasang posisi tersimpan ke DOM secara sinkron, SELAGI aplikasi
               masih tertahan layar penahan — belum ada frame aplikasi yang digambar. */
         applySavedViewState();
@@ -1928,6 +1957,7 @@
         S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
         S.blockedBuyers = []; S.blockedLoaded = false;
         S.konsStatus = {}; S.konsDetailCache = {}; S.konsFetching = {}; S.openKonsId = null; S.konsStatusRemoteJson = null;
+        S.mitraPartners = {}; S.mitraPaid = {}; S.mitraRemoteJson = null;
         S.threads = []; S.threadSeen = {}; S.seenLoaded = false; S.seenRemoteJson = null; S.userMeta = null; S.openThreadId = null; S.openThread = null; S.openMsgs = []; S.threadsLoaded = false;
         stopPolling();
         stopRealtime();
@@ -4297,6 +4327,190 @@
         }).join("");
         $("repMonthList").querySelectorAll("[data-dl]").forEach(function (b) {
           b.addEventListener("click", function () { downloadReport(b.getAttribute("data-month"), b.getAttribute("data-dl")); });
+        });
+
+        /* Laporan Kerja Sama (bagi hasil mitra) untuk bulan yang sama */
+        renderPartnerReport(key);
+      }
+      /* ================= LAPORAN KERJA SAMA (BAGI HASIL MITRA) =================
+         Penjualan dikelompokkan per kategori produk dan per bulan, hanya dari
+         pesanan "Sudah Bayar" (monthOrders().paid — dasar yang sama dengan
+         omzet). Untuk tiap kategori pemilik mengisi Nama Mitra dan Persentase
+         TTG (bagian TTG; bawaan 10%, bisa beda per mitra). Nama + persentase
+         tersimpan per kategori — di perangkat ini DAN di metadata akun
+         pemilik (kunci mitra_kerjasama), pola yang sama seperti status
+         konsinyasi — jadi tidak perlu diisi ulang tiap bulan dan ikut
+         terbawa antar perangkat. Status "sudah dibayar ke mitra" disimpan
+         per kategori + bulan, karena tiap bulan dibayar terpisah. */
+      var MITRA_KEY = "ttg_pemilik_mitra_v1";
+      var MITRA_DEFAULT_PCT = 10;
+      function loadMitra() {
+        S.mitraPartners = {}; S.mitraPaid = {};
+        try {
+          var raw = localStorage.getItem(MITRA_KEY);
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            if (parsed.partners && typeof parsed.partners === "object" && !Array.isArray(parsed.partners)) S.mitraPartners = parsed.partners;
+            if (parsed.paid && typeof parsed.paid === "object" && !Array.isArray(parsed.paid)) S.mitraPaid = parsed.paid;
+          }
+        } catch (e) {}
+      }
+      function mitraPayload() { return { partners: S.mitraPartners || {}, paid: S.mitraPaid || {} }; }
+      function saveMitra() {
+        try { localStorage.setItem(MITRA_KEY, JSON.stringify(mitraPayload())); } catch (e) {}
+        persistRemoteMitra();
+      }
+      function persistRemoteMitra() {
+        if (!sb || !S.user) return;
+        var json = JSON.stringify(mitraPayload());
+        if (json === S.mitraRemoteJson) return;
+        S.mitraRemoteJson = json;
+        var data = {};
+        var meta = S.userMeta || {};
+        Object.keys(meta).forEach(function (k) { data[k] = meta[k]; });
+        data.mitra_kerjasama = mitraPayload();
+        try {
+          var p = sb.auth.updateUser({ data: data });
+          if (p && typeof p.then === "function") {
+            p.then(function (res) {
+              if (!res || res.error) { S.mitraRemoteJson = null; return; }
+              S.userMeta = data;
+            }).catch(function () { S.mitraRemoteJson = null; });
+          }
+        } catch (e) { S.mitraRemoteJson = null; }
+      }
+      function mergeRemoteMitra(user) {
+        if (!user) return;
+        var meta = user.user_metadata || {};
+        var remote = meta.mitra_kerjasama;
+        if (remote && typeof remote === "object" && !Array.isArray(remote)) {
+          /* Isian di perangkat ini menang; salinan akun hanya mengisi
+             kategori / bulan yang belum punya catatan di sini. */
+          if (remote.partners && typeof remote.partners === "object" && !Array.isArray(remote.partners)) {
+            Object.keys(remote.partners).forEach(function (cat) {
+              if (S.mitraPartners[cat] == null && remote.partners[cat] && typeof remote.partners[cat] === "object") S.mitraPartners[cat] = remote.partners[cat];
+            });
+          }
+          if (remote.paid && typeof remote.paid === "object" && !Array.isArray(remote.paid)) {
+            Object.keys(remote.paid).forEach(function (k) {
+              if (S.mitraPaid[k] == null) S.mitraPaid[k] = !!remote.paid[k];
+            });
+          }
+          S.mitraRemoteJson = JSON.stringify(remote);
+          try { localStorage.setItem(MITRA_KEY, JSON.stringify(mitraPayload())); } catch (e) {}
+        }
+      }
+      function mitraInfoOf(cat) {
+        var p = (S.mitraPartners || {})[cat];
+        var pct = (p && isFinite(Number(p.pct))) ? Number(p.pct) : MITRA_DEFAULT_PCT;
+        if (pct < 0) pct = 0;
+        if (pct > 100) pct = 100;
+        return { name: (p && typeof p.name === "string") ? p.name : "", pct: pct };
+      }
+      function fmtPct(n) { return String(Math.round((Number(n) || 0) * 100) / 100).replace(".", ","); }
+      function mitraPaidKey(cat, monthKey) { return cat + "|" + monthKey; }
+      /* Kelompokkan penjualan bulan terpilih per kategori produk. Basisnya
+         subtotal per item (harga × jumlah) dari pesanan Sudah Bayar — ongkir
+         tidak ikut dibagi, sama seperti hitungan Produk Terlaris. Kategori
+         item diambil dari itemCatOf (kategori produknya, termasuk kategori
+         baru buatan pemilik); item thrifting tanpa kategori masuk kelompok
+         "Thrifting". */
+      function partnerReportData(key) {
+        var paid = monthOrders(key).paid;
+        var cats = {};
+        paid.forEach(function (o) {
+          (o.items || []).forEach(function (it) {
+            var cat = itemCatOf(it);
+            if (!cat) cat = itemKindOf(it, o) === "thrifting" ? "Thrifting" : "Lainnya";
+            var q = Number(it.qty) || 1;
+            var price = Number(it.price) || 0;
+            if (!cats[cat]) cats[cat] = { cat: cat, items: {}, total: 0 };
+            var ik = (it.name || "Item") + "" + price;
+            if (!cats[cat].items[ik]) cats[cat].items[ik] = { name: it.name || "Item", qty: 0, price: price, subtotal: 0 };
+            cats[cat].items[ik].qty += q;
+            cats[cat].items[ik].subtotal += price * q;
+            cats[cat].total += price * q;
+          });
+        });
+        return Object.keys(cats).map(function (c) {
+          var g = cats[c];
+          var info = mitraInfoOf(c);
+          var ttg = Math.round(g.total * info.pct / 100);
+          return {
+            cat: c,
+            items: Object.keys(g.items).map(function (k) { return g.items[k]; }).sort(function (a, b) { return b.subtotal - a.subtotal; }),
+            total: g.total, pct: info.pct, mitraName: info.name,
+            ttg: ttg, mitra: g.total - ttg,
+            paidOut: !!(S.mitraPaid || {})[mitraPaidKey(c, key)]
+          };
+        }).sort(function (a, b) { return b.total - a.total; });
+      }
+      function renderPartnerReport(key) {
+        var wrap = $("repPartnerList");
+        if (!wrap) return;
+        var groups = partnerReportData(key);
+        if (!groups.length) {
+          wrap.innerHTML = '<p style="margin:6px 0;color:var(--ink-2)">Belum ada penjualan Sudah Bayar di bulan ini, jadi belum ada bagi hasil yang dihitung. Kartu per kategori muncul di sini begitu ada produk dari kategori itu yang terjual dan lunas.</p>';
+          return;
+        }
+        wrap.innerHTML = groups.map(function (g) {
+          var itemsHtml = g.items.map(function (it) {
+            return '<div class="top-prod-row"><div class="tp-main"><div class="tp-name">' + esc(it.name) + '</div>' +
+              '<div class="tp-sub">' + it.qty + " × " + esc(rp(it.price)) + '</div></div>' +
+              '<div class="tp-rev">' + esc(rp(it.subtotal)) + "</div></div>";
+          }).join("");
+          var statusChip = g.paidOut
+            ? '<span class="chip mitra-sudah">Sudah dibayar ke mitra</span>'
+            : '<span class="chip mitra-belum">Belum dibayar</span>';
+          return '<div class="mitra-card" data-mitra-cat="' + esc(g.cat) + '">' +
+            '<div class="mt-top"><span class="mt-cat">' + esc(g.cat) + '</span><span class="mt-total">' + esc(rp(g.total)) + "</span></div>" +
+            '<div class="mt-who">' + (g.mitraName ? "Mitra: <b>" + esc(g.mitraName) + "</b> · " : "Nama mitra belum diisi · ") + "Periode " + esc(monthLabel(key)) + "</div>" +
+            '<div class="mitra-form">' +
+              '<div class="field"><label>Nama Mitra</label><input class="input" type="text" data-mitra-name placeholder="Nama mitra kategori ini…" value="' + esc(g.mitraName) + '" /></div>' +
+              '<div class="field f-pct"><label>Bagian TTG (%)</label><input class="input" type="number" data-mitra-pct min="0" max="100" step="any" inputmode="decimal" value="' + esc(String(g.pct)) + '" /></div>' +
+              '<button class="btn gold" type="button" data-mitra-save>Simpan</button>' +
+            "</div>" +
+            '<div class="mitra-items">' + itemsHtml + "</div>" +
+            '<div class="mitra-sum">' +
+              '<div class="ms-row"><span>Total penjualan</span><b>' + esc(rp(g.total)) + "</b></div>" +
+              '<div class="ms-row"><span>Bagian TTG (' + esc(fmtPct(g.pct)) + "%)</span><b>" + esc(rp(g.ttg)) + "</b></div>" +
+              '<div class="ms-row"><span>Bagian mitra (' + esc(fmtPct(100 - g.pct)) + "%)</span><b>" + esc(rp(g.mitra)) + "</b></div>" +
+              '<div class="ms-row ms-pay"><span>Harus dibayar ke mitra</span><b>' + esc(rp(g.mitra)) + "</b></div>" +
+            "</div>" +
+            '<div class="mitra-status">' + statusChip +
+              '<button class="btn small" type="button" data-mitra-toggle>' + (g.paidOut ? "Tandai Belum Dibayar" : "Tandai Sudah Dibayar") + "</button>" +
+            "</div>" +
+          "</div>";
+        }).join("");
+        wrap.querySelectorAll("[data-mitra-save]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var card = btn.closest("[data-mitra-cat]");
+            if (!card) return;
+            var cat = card.getAttribute("data-mitra-cat");
+            var nameEl = card.querySelector("[data-mitra-name]");
+            var pctEl = card.querySelector("[data-mitra-pct]");
+            var pct = pctEl ? Number(String(pctEl.value).replace(",", ".")) : NaN;
+            if (!isFinite(pct) || pct < 0 || pct > 100) { toast("Persentase TTG harus angka 0–100.", "err"); return; }
+            S.mitraPartners[cat] = { name: nameEl ? nameEl.value.trim() : "", pct: pct };
+            saveMitra();
+            toast("Mitra kategori " + cat + " tersimpan — nama & persentasenya dipakai lagi bulan berikutnya.", "ok");
+            renderReport();
+          });
+        });
+        wrap.querySelectorAll("[data-mitra-toggle]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var card = btn.closest("[data-mitra-cat]");
+            if (!card) return;
+            var cat = card.getAttribute("data-mitra-cat");
+            var k = mitraPaidKey(cat, key);
+            if (S.mitraPaid[k]) delete S.mitraPaid[k]; else S.mitraPaid[k] = true;
+            saveMitra();
+            toast(S.mitraPaid[k]
+              ? ("Bagian mitra kategori " + cat + " (" + monthLabel(key) + ") ditandai SUDAH dibayar.")
+              : ("Bagian mitra kategori " + cat + " (" + monthLabel(key) + ") ditandai BELUM dibayar."), "ok");
+            renderReport();
+          });
         });
       }
       /* ---------- File laporan per bulan ---------- */
