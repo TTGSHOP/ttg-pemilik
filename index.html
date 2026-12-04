@@ -3834,7 +3834,7 @@
         for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i];
         return null;
       }
-      function waDigitsOf(phone) { return String(phone || "").replace(/[^0-9]/g, "").replace(/^0/, "62"); }
+      function waDigitsOf(phone) { var d = String(phone || "").replace(/[^0-9]/g, "").replace(/^0+/, ""); if (!d) return ""; return d.indexOf("62") === 0 ? d : "62" + d; }
       function renderBuyers() {
         var listEl = $("buyersList"), detailEl = $("buyerDetail"), noteEl = $("buyerCountNote");
         if (!listEl) return;
