@@ -1660,14 +1660,23 @@
       async function onNotifBtnClick() {
         var btn = document.getElementById("notifBtn");
         if (!window.OneSignal || !oneSignalReady) return;
-        if (btn) btn.disabled = true;
+        if (btn) { btn.disabled = true; btn.textContent = "Memproses…"; }
+        var wantActive = null;
         try {
           await window.OneSignalDeferred.push(async function (OneSignal) {
             if (OneSignal.User.PushSubscription.optedIn) {
-              OneSignal.User.PushSubscription.optOut();
+              wantActive = false;
+              await OneSignal.User.PushSubscription.optOut();
             } else {
+              wantActive = true;
               var granted = await OneSignal.Notifications.requestPermission();
               if (granted) {
+                /* requestPermission() hanya meminta izin browser — setelah
+                   pernah Nonaktifkan (optOut), langganan push tidak otomatis
+                   hidup lagi hanya dengan izin itu. Harus optIn() eksplisit,
+                   kalau tidak status tetap "Belum aktif" sampai aplikasi
+                   ditutup lalu dibuka lagi. */
+                await OneSignal.User.PushSubscription.optIn();
                 await OneSignal.login("ttg-owner");
                 OneSignal.User.addTag("role", "owner");
               }
@@ -1676,6 +1685,33 @@
         } catch (e) {}
         if (btn) btn.disabled = false;
         updateNotifStatus();
+        if (wantActive !== null) waitNotifState(wantActive);
+      }
+
+      /* optedIn kadang baru berubah beberapa saat sesudah optIn()/optOut()
+         selesai (browser membuat token push secara async). Pantau sebentar
+         supaya tulisan status & tombol langsung berubah di layar, tanpa
+         harus menutup aplikasi dulu. */
+      var notifWaitTimer = null;
+      function waitNotifState(target) {
+        if (notifWaitTimer) { clearInterval(notifWaitTimer); notifWaitTimer = null; }
+        var tries = 0;
+        notifWaitTimer = setInterval(function () {
+          tries++;
+          if (tries > 24 || !window.OneSignal || !oneSignalReady) {
+            if (notifWaitTimer) { clearInterval(notifWaitTimer); notifWaitTimer = null; }
+            updateNotifStatus();
+            return;
+          }
+          window.OneSignalDeferred.push(function (OneSignal) {
+            if (!!OneSignal.User.PushSubscription.optedIn === target) {
+              if (notifWaitTimer) { clearInterval(notifWaitTimer); notifWaitTimer = null; }
+              updateNotifStatus();
+            } else if (target) {
+              updateNotifStatus("mengaktifkan");
+            }
+          });
+        }, 500);
       }
 
       function updateNotifStatus(force) {
@@ -1688,6 +1724,7 @@
         if (force === "tahap-sdk") { el.textContent = "Memuat SDK OneSignal…"; return; }
         if (force === "tahap-sw") { el.textContent = "Mendaftarkan service worker…"; return; }
         if (force === "tahap-hubung") { el.textContent = "Menghubungkan ke OneSignal…"; return; }
+        if (force === "mengaktifkan") { el.textContent = "Mengaktifkan…"; if (btn) { btn.textContent = "Mengaktifkan…"; btn.disabled = true; } return; }
         if (force && force.indexOf("gagal:") === 0) { el.textContent = "Gagal: " + force.slice(6); return; }
         if (force && force.indexOf("timeout:") === 0) { el.textContent = "Waktu habis pada tahap: " + force.slice(8); return; }
         if (!window.OneSignal || !oneSignalReady) { el.textContent = "Memeriksa…"; return; }
