@@ -440,7 +440,7 @@
       @media (min-width:1020px){.prod-grid{grid-template-columns:repeat(4,1fr)}}
       .prod-grid>.empty-box,.prod-grid>.loading-box{grid-column:1/-1}
       .prod-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
-      .prod-card .p-thumb{width:100%;aspect-ratio:4/3;min-height:110px;object-fit:contain;display:block;background:#eef2f6;border-bottom:1px solid var(--line)}
+      .prod-card .p-thumb{width:100%;aspect-ratio:4/3;min-height:110px;object-fit:contain;display:block;background:#eef2f6;border-bottom:1px solid var(--line);cursor:pointer}
       .prod-card .p-thumb-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3);font-size:12px;font-weight:600;text-align:center;padding:10px}
       .prod-card .p-main{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1}
       .prod-card .p-name{font-weight:700;line-height:1.35;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -7804,6 +7804,11 @@
           var p = prodById(row.getAttribute("data-pid"));
           if (!p) return;
           row.querySelector('[data-pact="edit"]').addEventListener("click", function () { openProductForm(p); });
+          /* Gambar/thumbnail produk (gambar biasa, pratinjau toko mini,
+             pratinjau undangan, maupun placeholder) bisa diklik untuk
+             membuka form edit produk yang sama. */
+          var th = row.querySelector(".p-thumb");
+          if (th) th.addEventListener("click", function () { openProductForm(p); });
           row.querySelector('[data-pact="del"]').addEventListener("click", function () { deleteProduct(p); });
           var ivb = row.querySelector('[data-pact="inv"]');
           if (ivb) ivb.addEventListener("click", function () { openInvPreview(invKeyFor(p)); });
@@ -8393,7 +8398,7 @@
          lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
          Bila pemeriksaan gagal (offline / server tak terjangkau), banner
          tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
-      var APP_VERSION = "55";
+      var APP_VERSION = "56";
       var UPDATE_CHECK_MS = 60000;
       var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
       function parseVersionFromHtml(html) {
