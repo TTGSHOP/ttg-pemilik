@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-app-version="52">
   <head>
     <meta charset="utf-8" />
+    <meta name="app-version" content="52" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0d2a47" />
@@ -191,6 +192,7 @@
       .app-header .h-title{flex:1;min-width:0}
       .app-header .h-name{font-weight:800;font-size:16.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .app-header .h-sub{font-size:12px;color:#c8d6e5}
+      .app-header .h-unread{display:inline-flex;align-items:center;gap:5px;background:var(--red);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 11px;margin-top:4px;line-height:1.5}
       .hbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:9px;padding:7px 12px;font-weight:600;font-size:13px;min-height:40px}
       .hbtn:active{background:rgba(255,255,255,.22)}
       .tabbar{position:sticky;top:64px;z-index:39;background:var(--card);border-bottom:1px solid var(--line)}
@@ -917,6 +919,25 @@
       .radio-row input{margin-top:3px}
       .radio-row .r-txt b{display:block;font-size:14.5px}
       .radio-row .r-txt span{font-size:12.5px;color:var(--ink-2)}
+      /* ---------- Banner Perbarui (update aplikasi) ----------
+         Muncul sendiri di bagian atas aplikasi begitu versi baru terdeteksi
+         di server — pemilik cukup ketuk "Perbarui" di sini, tidak perlu
+         membuka Chrome / mengetik ulang tautan ?v=... lebih dulu. */
+      .update-banner{position:fixed;top:0;left:0;right:0;z-index:150;padding:calc(10px + env(safe-area-inset-top)) 12px 0;pointer-events:none}
+      .update-banner-in{pointer-events:auto;max-width:720px;margin:0 auto;background:var(--navy);color:#fff;border:1.5px solid var(--gold);border-radius:14px;box-shadow:0 10px 30px rgba(13,42,71,.45);padding:13px 13px 13px 15px;display:flex;align-items:center;gap:12px;animation:updIn .3s ease}
+      @keyframes updIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+      @media (prefers-reduced-motion:reduce){.update-banner-in{animation:none}}
+      .update-ic{flex:none;width:42px;height:42px;border-radius:50%;background:var(--gold);color:#fff;display:flex;align-items:center;justify-content:center}
+      .update-ic svg{width:23px;height:23px}
+      .update-txt{flex:1;min-width:0}
+      .update-txt b{display:block;font-size:15.5px;line-height:1.25}
+      .update-txt span{display:block;font-size:12.5px;color:#d7e3ef;line-height:1.45;margin-top:2px}
+      .update-btn{flex:none;background:var(--gold);border:1.5px solid var(--gold);color:#fff;font-weight:800;font-size:14.5px;border-radius:10px;padding:10px 16px;min-height:46px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+      .update-btn:active{transform:scale(.97);background:var(--gold-strong)}
+      .update-btn:disabled{opacity:.65;cursor:wait}
+      .update-close{flex:none;background:transparent;border:0;color:#c8d6e5;width:38px;height:38px;min-height:38px;border-radius:9px;font-size:16px;display:flex;align-items:center;justify-content:center;padding:0}
+      .update-close:active{background:rgba(255,255,255,.18);color:#fff}
+      @media (max-width:480px){.update-banner-in{flex-wrap:wrap}.update-btn{width:100%;order:3}.update-close{margin-left:auto}}
       #toastWrap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:120;display:flex;flex-direction:column;gap:8px;width:min(92vw,430px)}
       .toast{background:var(--navy);color:#fff;border-radius:12px;padding:12px 15px;font-weight:600;font-size:14px;box-shadow:0 8px 24px rgba(13,42,71,.35);display:flex;gap:9px;align-items:flex-start}
       .toast.err{background:var(--red)}
@@ -1021,6 +1042,21 @@
     <!-- Layar penahan: terlihat hanya sampai posisi tersimpan diterapkan -->
     <div class="boot-gate" id="bootGate" aria-hidden="true"><span class="spin dark"></span><span>Memuat aplikasi pemilik…</span></div>
 
+    <!-- Banner PERBARUI: muncul sendiri bila versi baru terdeteksi di server.
+         Ketuk "Perbarui" = aplikasi langsung memuat versi baru itu juga,
+         tanpa perlu membuka Chrome / mengetik tautan ?v=... dulu. -->
+    <div id="updateBanner" class="update-banner hidden" role="alert">
+      <div class="update-banner-in">
+        <div class="update-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
+        <div class="update-txt">
+          <b>🔄 Update baru tersedia!</b>
+          <span id="updateBannerText">Versi baru aplikasi sudah siap. Ketuk Perbarui supaya langsung sinkron — tidak perlu buka Chrome dulu.</span>
+        </div>
+        <button class="update-btn" id="updateNowBtn" type="button">Perbarui</button>
+        <button class="update-close" id="updateLaterBtn" type="button" aria-label="Tutup pemberitahuan update untuk sekarang">✕</button>
+      </div>
+    </div>
+
     <!-- ================= LOGIN ================= -->
     <section id="loginView" class="login-shell">
       <div class="login-card">
@@ -1072,6 +1108,7 @@
           <div class="h-title">
             <div class="h-name" id="hdrStoreName">TTG</div>
             <div class="h-sub">Panel Pemilik · terhubung ke toko pembeli</div>
+            <div class="h-unread hidden" id="bdgTotal"></div>
           </div>
           <button class="hbtn hidden" id="installBtnTop" type="button">Instal aplikasi</button>
           <button class="hbtn" id="logoutBtn" type="button">Logout Pemilik</button>
@@ -1493,6 +1530,17 @@
             <p class="p-sub">Pasang “TTG Pemilik” ke layar utama HP supaya bisa dibuka seperti aplikasi biasa.</p>
             <button class="btn gold" type="button" id="installBtn2">Instal aplikasi</button>
             <p class="hint" style="font-size:12.5px;color:var(--ink-3);margin-top:9px">Kalau tombol instal tidak memunculkan jendela pemasangan: buka menu ⋮ di browser, lalu pilih “Instal aplikasi” atau “Tambahkan ke Layar Utama”.</p>
+          </div>
+
+          <div class="panel" id="updatePanel">
+            <h3>Update Aplikasi</h3>
+            <p class="p-sub">Aplikasi ini memeriksa update secara otomatis (saat dibuka, tiap ±1 menit, dan tiap kembali dibuka). Kalau ada versi baru, tulisan <b>“Update baru tersedia!”</b> dengan tombol <b>Perbarui</b> muncul sendiri di bagian atas aplikasi — ketuk tombol itu dan aplikasi langsung sinkron ke versi baru, tidak perlu membuka Chrome dulu.</p>
+            <p>Status: <b id="updateStatus">Memeriksa…</b></p>
+            <p style="margin-top:2px">Versi yang sedang dipakai: <b id="appVersionLabel">v52</b></p>
+            <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px">
+              <button class="btn" type="button" id="checkUpdateBtn">Cek Update Sekarang</button>
+              <button class="btn gold hidden" type="button" id="settingsUpdateBtn">Perbarui Sekarang</button>
+            </div>
           </div>
 
           <div class="panel" id="notifPanel">
@@ -2602,6 +2650,7 @@
         S.user = null; S.booted = false; S.ordersFromCache = false;
         S.products = []; S.orders = []; S.chat = []; S.settings = null;
         S.unseen = {}; S.knownOrderIds = {}; S.knownChatIds = {}; S.unseenChat = 0; S.openOrders = {}; S.openDone = {}; S.orderTab = "aktif"; S.orderPage = 1;
+        if (typeof updateAppBadge === "function") updateAppBadge(0);
         S.archivedOrders = []; S.archivedChats = []; S.openBuyerKey = null; S.openArsipId = null; S.openArsipChatId = null; S.openArsipOrders = {};
         S.blockedBuyers = []; S.blockedLoaded = false;
         S.konsStatus = {}; S.konsDetailCache = {}; S.konsFetching = {}; S.openKonsId = null; S.konsStatusRemoteJson = null;
@@ -3016,6 +3065,34 @@
         if (name === "settings" && typeof updateInstallVisibility === "function") updateInstallVisibility();
         window.scrollTo({ top: 0 });
       }
+      /* ---------- Badge angka di IKON aplikasi (Badging API) ----------
+         Angka yang sama dengan badge di dalam aplikasi (menu Pesanan +
+         menu Live Chat + total di header) juga dipasang di ikon aplikasi
+         di layar utama HP, seperti angka notifikasi WhatsApp. Hanya
+         dipanggil bila browser mendukung Badging API — browser yang tidak
+         mendukung dilewati diam-diam, tidak ada error dan tidak ada yang
+         berubah di tampilan. Dipanggil dari updateBadges() — satu-satunya
+         tempat semua badge dihitung — jadi ikon selalu sinkron setiap kali
+         hitungan berubah: sesudah memuat pesanan/chat, saat pesanan/chat
+         baru masuk (polling/Realtime memanggil updateBadges), dan saat
+         pemilik sudah membaca/menandai (membuka detail pesanan / thread
+         chat juga memanggil updateBadges). */
+      function updateAppBadge(total) {
+        try {
+          if (typeof total !== "number" || isNaN(total) || total < 0) total = 0;
+          if (total > 0) {
+            if (typeof navigator !== "undefined" && typeof navigator.setAppBadge === "function") {
+              var pSet = navigator.setAppBadge(total);
+              if (pSet && typeof pSet.catch === "function") pSet.catch(function () {});
+            }
+          } else {
+            if (typeof navigator !== "undefined" && typeof navigator.clearAppBadge === "function") {
+              var pClr = navigator.clearAppBadge();
+              if (pClr && typeof pClr.catch === "function") pClr.catch(function () {});
+            }
+          }
+        } catch (e) {}
+      }
       function updateBadges() {
         var n = Object.keys(S.unseen).filter(function (id) { var o = orderById(id); return o && o.status !== "Dibatalkan"; }).length;
         $("bdgOrders").textContent = n;
@@ -3027,6 +3104,13 @@
         if (bdgA) { bdgA.textContent = archN; bdgA.classList.toggle("hidden", archN === 0); }
         $("bdgChat").textContent = S.unseenChat;
         $("bdgChat").classList.toggle("hidden", S.unseenChat === 0);
+        /* TOTAL belum dibaca (pesanan + chat) dari hitungan yang SAMA:
+           tampil sebagai pil merah di header aplikasi DAN sebagai angka
+           badge di ikon aplikasi di layar utama — keduanya selalu sama. */
+        var totalUnread = n + (S.unseenChat || 0);
+        var bdgT = $("bdgTotal");
+        if (bdgT) { bdgT.textContent = "🔔 " + totalUnread + " belum dibaca"; bdgT.classList.toggle("hidden", totalUnread === 0); }
+        updateAppBadge(totalUnread);
         var bdgK = $("bdgKonsinyasi");
         if (bdgK && typeof konsEntries === "function") {
           var konsBaru = 0;
@@ -8187,6 +8271,118 @@
           });
       }
 
+      /* ================= UPDATE APLIKASI (banner "Perbarui") =================
+         Masalah lama: aplikasi yang terpasang di HP memuat salinan lama dari
+         cache, jadi perbaikan baru tidak jalan sampai pemilik membuka tautan
+         ?v=... lewat Chrome dulu. Sekarang aplikasi MEMERIKSA SENDIRI versi
+         di server: berkas halaman ini sendiri diambil ulang dari server
+         (tanpa cache, dengan penanda waktu acak) lalu nomor versinya
+         (meta app-version / data-app-version) dibandingkan dengan versi yang
+         sedang berjalan (APP_VERSION). Bila server punya versi lebih baru,
+         banner "Update baru tersedia!" + tombol "Perbarui" muncul di atas
+         aplikasi (juga di layar login). Ketuk Perbarui = cache dibersihkan
+         lalu halaman dimuat ulang memakai penanda versi baru (?v=<baru>),
+         jadi versi baru langsung terpakai saat itu juga — sinkron tanpa
+         perlu membuka Chrome dulu. Pemeriksaan berjalan: beberapa detik
+         setelah aplikasi dibuka, tiap ±1 menit, tiap aplikasi kembali ke
+         depan (visible/focus), tiap internet menyambung lagi, dan manual
+         lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
+         Bila pemeriksaan gagal (offline / server tak terjangkau), banner
+         tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
+      var APP_VERSION = "52";
+      var UPDATE_CHECK_MS = 60000;
+      var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
+      function parseVersionFromHtml(html) {
+        if (!html || typeof html !== "string") return null;
+        var m = html.match(/name=["']app-version["'][^>]*?content=["'](\d+)["']/i)
+          || html.match(/content=["'](\d+)["'][^>]*?name=["']app-version["']/i)
+          || html.match(/data-app-version=["'](\d+)["']/i);
+        return m ? m[1] : null;
+      }
+      function setUpdateStatus(txt) {
+        var el = $("updateStatus");
+        if (el) el.textContent = txt;
+      }
+      function showUpdateBanner(newVer) {
+        updateState.found = newVer;
+        var txt = $("updateBannerText");
+        if (txt) txt.textContent = "Versi v" + newVer + " sudah siap (sekarang kamu memakai v" + APP_VERSION + "). Ketuk Perbarui supaya langsung sinkron ke versi baru — tidak perlu buka Chrome dulu.";
+        var b = $("updateBanner");
+        if (b) b.classList.remove("hidden");
+        var sb2 = $("settingsUpdateBtn");
+        if (sb2) sb2.classList.remove("hidden");
+        setUpdateStatus("Update baru tersedia — versi v" + newVer + ". Ketuk tombol Perbarui untuk langsung sinkron.");
+      }
+      function hideUpdateBanner() {
+        var b = $("updateBanner");
+        if (b) b.classList.add("hidden");
+      }
+      function checkForUpdate(manual) {
+        if (updateState.checking) return;
+        if (typeof fetch !== "function") { if (manual) toast("Browser ini tidak mendukung cek update otomatis.", "err"); return; }
+        updateState.checking = true;
+        if (manual) setUpdateStatus("Memeriksa update…");
+        var url = window.location.pathname + "?_updcheck=" + Date.now();
+        fetch(url, { cache: "no-store", credentials: "same-origin", headers: { "Cache-Control": "no-cache" } })
+          .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+          .then(function (html) {
+            var v = parseVersionFromHtml(html);
+            if (v && parseInt(v, 10) > parseInt(APP_VERSION, 10)) {
+              if (updateState.dismissedFor !== v) showUpdateBanner(v);
+              else setUpdateStatus("Update baru tersedia — versi v" + v + ". Ketuk tombol Perbarui untuk langsung sinkron.");
+              if (manual) toast("Update baru tersedia — versi v" + v + ". Ketuk tombol Perbarui di bagian atas aplikasi.", "ok");
+            } else if (v) {
+              hideUpdateBanner();
+              var sb3 = $("settingsUpdateBtn"); if (sb3) sb3.classList.add("hidden");
+              setUpdateStatus("Sudah versi terbaru (v" + APP_VERSION + ") — terakhir diperiksa " + new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + ".");
+              if (manual) toast("Aplikasi sudah versi terbaru (v" + APP_VERSION + ").", "ok");
+            } else {
+              setUpdateStatus("Pemeriksaan update belum berhasil — akan dicoba lagi otomatis.");
+              if (manual) toast("Belum bisa memeriksa update saat ini. Periksa internet lalu coba lagi.", "err");
+            }
+          })
+          .catch(function () {
+            setUpdateStatus("Pemeriksaan update gagal (mungkin internet terputus) — akan dicoba lagi otomatis.");
+            if (manual) toast("Gagal memeriksa update — periksa internet lalu coba lagi.", "err");
+          })
+          .then(function () { updateState.checking = false; });
+      }
+      function applyUpdate() {
+        var targetVer = updateState.found || APP_VERSION;
+        var btns = [$("updateNowBtn"), $("settingsUpdateBtn")];
+        btns.forEach(function (b) { if (b) { b.disabled = true; b.textContent = "Memperbarui…"; } });
+        var go = function () {
+          window.location.replace(window.location.pathname + "?v=" + targetVer + "&_upd=" + Date.now());
+        };
+        var jobs = [];
+        /* Bersihkan Cache Storage (salinan lama halaman) supaya muat ulang
+           benar-benar mengambil versi baru dari server. Service worker
+           OneSignal TIDAK dibatalkan pendaftarannya (notifikasi harus tetap
+           jalan) — cukup diminta memeriksa pembaruannya sendiri. */
+        try {
+          if (window.caches && caches.keys) jobs.push(caches.keys().then(function (keys) { return Promise.all(keys.map(function (k) { return caches.delete(k); })); }));
+        } catch (e) {}
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
+            }).catch(function () {}));
+          }
+        } catch (e) {}
+        if (jobs.length) { Promise.all(jobs).then(go, go); setTimeout(go, 2500); }
+        else go();
+      }
+      function startUpdateWatcher() {
+        if (updateState.started) return;
+        updateState.started = true;
+        var lbl = $("appVersionLabel"); if (lbl) lbl.textContent = "v" + APP_VERSION;
+        setTimeout(function () { checkForUpdate(false); }, 3000);
+        updateState.timer = setInterval(function () { checkForUpdate(false); }, UPDATE_CHECK_MS);
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) checkForUpdate(false); });
+        window.addEventListener("focus", function () { checkForUpdate(false); });
+        window.addEventListener("online", function () { checkForUpdate(false); });
+      }
+
       /* ================= INSTAL ================= */
       var deferredPrompt = null;
       var INSTALL_FLAG = "ttgPemilikInstalled";
@@ -8503,6 +8699,13 @@
         /* Instal & viewer */
         $("installBtnTop").addEventListener("click", tryInstall);
         $("installBtn2").addEventListener("click", tryInstall);
+        /* Update aplikasi: tombol Perbarui di banner & di Pengaturan, tombol
+           tutup banner (sembunyi untuk versi itu saja selama aplikasi dibuka),
+           dan tombol cek manual di Pengaturan → Update Aplikasi. */
+        var updNow = $("updateNowBtn"); if (updNow) updNow.addEventListener("click", applyUpdate);
+        var updSet = $("settingsUpdateBtn"); if (updSet) updSet.addEventListener("click", applyUpdate);
+        var updLater = $("updateLaterBtn"); if (updLater) updLater.addEventListener("click", function () { updateState.dismissedFor = updateState.found; hideUpdateBanner(); });
+        var updCheck = $("checkUpdateBtn"); if (updCheck) updCheck.addEventListener("click", function () { checkForUpdate(true); });
         var notifBtn = document.getElementById("notifBtn");
         if (notifBtn) notifBtn.addEventListener("click", onNotifBtnClick);
         $("imgViewerClose").addEventListener("click", function () { $("imgViewer").classList.add("hidden"); });
@@ -8512,6 +8715,7 @@
       /* ================= MULAI ================= */
       document.addEventListener("DOMContentLoaded", function () {
         wireEvents();
+        startUpdateWatcher();
         function startApp() {
           sb.auth.onAuthStateChange(function (event, session) {
             if (event === "PASSWORD_RECOVERY") {
