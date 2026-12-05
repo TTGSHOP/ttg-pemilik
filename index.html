@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="id" data-app-version="57">
+<html lang="id" data-app-version="58">
   <head>
     <meta charset="utf-8" />
-    <meta name="app-version" content="57" />
+    <meta name="app-version" content="58" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0d2a47" />
@@ -2383,6 +2383,7 @@
         var p = {
           id: String(r.id), name: r.name || "", cat: r.category || "", price: Number(r.price) || 0,
           stock: (typeof r.stock === "number" ? r.stock : 999), img: r.img || "", desc: r.description || "",
+          waktuPengerjaan: r.waktu_pengerjaan || "",
           sub: r.sub || "", fisik: fisik, weight: Number(r.weight) > 0 ? Number(r.weight) : (fisik ? 1 : 0),
           sort: typeof r.sort === "number" ? r.sort : 0
         };
@@ -2392,7 +2393,7 @@
         return {
           id: String(p.id), name: p.name || "", category: p.cat || "", sub: p.sub || null,
           price: (typeof p.price === "number" && isFinite(p.price)) ? p.price : 0,
-          description: p.desc || "", img: p.img || "", stock: (typeof p.stock === "number" ? p.stock : 999),
+          description: p.desc || "", waktu_pengerjaan: p.waktuPengerjaan || "", img: p.img || "", stock: (typeof p.stock === "number" ? p.stock : 999),
           weight: p.fisik ? (parseFloat(p.weight) > 0 ? parseFloat(p.weight) : 1) : (parseFloat(p.weight) || 0),
           kind: p.fisik ? "thrifting" : "jasa", sort: (typeof idx === "number" ? idx : (typeof p.sort === "number" ? p.sort : 0))
         };
@@ -7825,7 +7826,7 @@
       }
       function openProductForm(p) {
         var isNew = !p;
-        p = p || { id: "", name: "", cat: "CV", sub: S.prodSub !== "semua" ? S.prodSub : "Topi", price: 0, stock: 1, weight: 1, desc: "", img: "", fisik: S.prodKind === "thrifting", sort: S.products.length };
+        p = p || { id: "", name: "", cat: "CV", sub: S.prodSub !== "semua" ? S.prodSub : "Topi", price: 0, stock: 1, weight: 1, desc: "", waktuPengerjaan: "", img: "", fisik: S.prodKind === "thrifting", sort: S.products.length };
         if (!isNew) { var pClone = {}; for (var pk in p) pClone[pk] = p[pk]; p = pClone; }
         /* Draf form produk: isian yang belum disimpan dipulihkan dari
            perangkat — refresh tidak menghapusnya; draf hanya hilang bila
@@ -7837,6 +7838,7 @@
         if (formDraft) {
           if (typeof formDraft.name === "string") p.name = formDraft.name;
           if (typeof formDraft.desc === "string") p.desc = formDraft.desc;
+          if (typeof formDraft.waktuPengerjaan === "string") p.waktuPengerjaan = formDraft.waktuPengerjaan;
           if (typeof formDraft.img === "string") p.img = formDraft.img;
           if (typeof formDraft.cat === "string" && formDraft.cat) {
             if (formDraft.cat === NEW_CAT_VALUE) draftWantsNew = true;
@@ -7863,6 +7865,7 @@
           '<div class="two-col hidden" id="pfFisikWrap"><div class="field"><label for="pfStock">Stok</label><input class="input" id="pfStock" type="number" min="0" step="1" value="' + p.stock + '" /></div>' +
           '<div class="field"><label for="pfWeight">Berat (kg)</label><input class="input" id="pfWeight" type="number" min="0" step="0.1" value="' + p.weight + '" /></div></div>' +
           '<div class="field"><label for="pfDesc">Deskripsi</label><textarea class="input" id="pfDesc">' + esc(p.desc) + "</textarea></div>" +
+          '<div class="field"><label for="pfWaktu">Waktu Pengerjaan</label><input class="input" id="pfWaktu" type="text" placeholder="Contoh: 1-2 hari, 3 hari, atau 1 minggu" value="' + esc(p.waktuPengerjaan || "") + '" /><p class="hint">Opsional — boleh kosong. Tulis perkiraan waktu selesai, misalnya “1-2 hari”, “3 hari”, atau “1 minggu”.</p></div>' +
           '<div class="field"><label>Gambar produk</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
           '<img id="pfImgPreview" class="img-preview" src="' + esc(imgURL(p.img)) + '" alt="Pratinjau gambar produk" ' + (p.img ? "" : 'style="display:none"') + ' />' +
           '<button class="btn small" type="button" id="pfImgBtn">Pilih Gambar</button><input type="file" id="pfImgFile" accept="image/*" class="hidden" />' +
@@ -7880,6 +7883,7 @@
             stock: $("pfStock") ? $("pfStock").value : "",
             weight: $("pfWeight") ? $("pfWeight").value : "",
             desc: $("pfDesc") ? $("pfDesc").value : p.desc,
+            waktuPengerjaan: $("pfWaktu") ? $("pfWaktu").value : (p.waktuPengerjaan || ""),
             img: pendingImg || ""
           });
         }
@@ -7897,7 +7901,7 @@
         syncKind();
         $("pfKind").addEventListener("change", syncKind);
         $("pfKind").addEventListener("change", persistDraft);
-        ["pfName", "pfPrice", "pfStock", "pfWeight", "pfDesc"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("input", persistDraft); });
+        ["pfName", "pfPrice", "pfStock", "pfWeight", "pfDesc", "pfWaktu"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("input", persistDraft); });
         ["pfCat", "pfSub"].forEach(function (fid) { var el = $(fid); if (el) el.addEventListener("change", persistDraft); });
         $("pfCat").addEventListener("change", syncCatNew);
         var catNewEl = $("pfCatNew");
@@ -7940,7 +7944,7 @@
             price: priceRaw === "" ? 0 : Math.max(0, Number(priceRaw) || 0),
             stock: fisik ? Math.max(0, parseInt($("pfStock").value, 10) || 0) : 999,
             weight: fisik ? (parseFloat($("pfWeight").value) > 0 ? parseFloat($("pfWeight").value) : 1) : 0,
-            desc: $("pfDesc").value, img: pendingImg, fisik: fisik,
+            desc: $("pfDesc").value, waktuPengerjaan: $("pfWaktu") ? $("pfWaktu").value.trim() : "", img: pendingImg, fisik: fisik,
             sort: isNew ? S.products.length : p.sort
           };
           var btn = $("mOk"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Menyimpan…';
@@ -8401,7 +8405,7 @@
          lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
          Bila pemeriksaan gagal (offline / server tak terjangkau), banner
          tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
-      var APP_VERSION = "57";
+      var APP_VERSION = "58";
       var UPDATE_CHECK_MS = 60000;
       var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
       function parseVersionFromHtml(html) {
