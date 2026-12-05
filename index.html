@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="id" data-app-version="54">
+<html lang="id" data-app-version="55">
   <head>
     <meta charset="utf-8" />
-    <meta name="app-version" content="54" />
+    <meta name="app-version" content="55" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0d2a47" />
@@ -1689,6 +1689,27 @@
       ];
 
       var sb = null;
+      /* Kunci penyimpanan sesi Supabase Auth DIPISAH antara aplikasi terpasang
+         (PWA/standalone) dan tab browser. Keduanya berbagi origin yang sama,
+         jadi tanpa kunci berbeda, logout di tab web ikut menghapus sesi di
+         aplikasi HP (dan sebaliknya). Dengan kunci terpisah:
+         - aplikasi terpasang memakai kunci khusus PWA,
+         - tab browser memakai kunci default Supabase.
+         Logout di satu tempat hanya menghapus sesinya sendiri; tempat lain
+         tetap login. Catatan: karena sesi lama tersimpan di kunci default,
+         saat pertama membuka aplikasi terpasang setelah pemisahan ini,
+         pemilik perlu login sekali lagi di aplikasi — setelah itu sesi
+         aplikasi tidak lagi terganggu oleh logout di web. */
+      function authStorageKey() {
+        var standalone = false;
+        if (typeof window.__TTG_STANDALONE === "boolean") standalone = window.__TTG_STANDALONE;
+        else {
+          try {
+            standalone = !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true);
+          } catch (e) { standalone = false; }
+        }
+        return standalone ? "sb-lrscmoopyecezuddnkpu-auth-token-pwa" : "sb-lrscmoopyecezuddnkpu-auth-token";
+      }
       /* Buat klien Supabase dari library yang dimuat pemuat cadangan di <head>.
          Library bisa saja belum sampai saat skrip ini pertama jalan (gudang
          pertama gagal, cadangan masih dimuat), jadi fungsi ini dipanggil lagi
@@ -1697,7 +1718,9 @@
         if (sb) return true;
         try {
           if (window.supabase && window.supabase.createClient) {
-            sb = window.supabase.createClient(SB_URL, SB_ANON);
+            sb = window.supabase.createClient(SB_URL, SB_ANON, {
+              auth: { storageKey: authStorageKey() }
+            });
             return !!sb;
           }
         } catch (e) { sb = null; }
@@ -2751,7 +2774,7 @@
         if (!session || !session.user) { exitApp(); return; }
         var email = (session.user.email || "").toLowerCase();
         if (email !== OWNER_EMAIL) {
-          sb.auth.signOut();
+          sb.auth.signOut({ scope: "local" });
           exitApp();
           loginMsg("Akun “" + session.user.email + "” bukan akun pemilik. Hanya " + OWNER_EMAIL + " yang boleh masuk.");
           return;
@@ -8370,7 +8393,7 @@
          lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
          Bila pemeriksaan gagal (offline / server tak terjangkau), banner
          tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
-      var APP_VERSION = "54";
+      var APP_VERSION = "55";
       var UPDATE_CHECK_MS = 60000;
       var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
       function parseVersionFromHtml(html) {
@@ -8572,7 +8595,10 @@
           });
         });
         $("logoutBtn").addEventListener("click", function () {
-          if (sb) sb.auth.signOut();
+          /* scope "local": hanya sesi di tempat ini (aplikasi terpasang ATAU
+             tab browser) yang diakhiri — sesi di tempat lain tetap hidup,
+             karena sesi PWA dan sesi web kini tersimpan terpisah. */
+          if (sb) sb.auth.signOut({ scope: "local" });
           exitApp();
           toast("Kamu sudah logout. Sampai jumpa, bro!");
         });
