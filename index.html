@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="id" data-app-version="53">
+<html lang="id" data-app-version="54">
   <head>
     <meta charset="utf-8" />
-    <meta name="app-version" content="53" />
+    <meta name="app-version" content="54" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0d2a47" />
@@ -1533,6 +1533,37 @@
             <button class="btn block" type="button" id="settingsClearDraftBtn" style="margin-bottom:18px">Hapus Isian Form</button>
           </form>
 
+          <form id="changePwForm">
+            <div class="panel">
+              <h3>Ganti Kata Sandi</h3>
+              <p class="p-sub">Ganti kata sandi akun pemilik (putragandara36@gmail.com). Kata sandi baru dipakai untuk masuk berikutnya.</p>
+              <div class="form-err hidden" id="changePwErr"></div>
+              <div class="form-ok hidden" id="changePwOk"></div>
+              <div class="field">
+                <label for="cpOld">Kata Sandi Lama</label>
+                <div class="pw-wrap">
+                  <input class="input" id="cpOld" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi lama" />
+                  <button type="button" class="pw-eye" id="cpEyeOld" aria-label="Lihat atau sembunyikan kata sandi lama">👁</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="cpNew">Kata Sandi Baru</label>
+                <div class="pw-wrap">
+                  <input class="input" id="cpNew" type="password" autocomplete="new-password" placeholder="Minimal 6 karakter" />
+                  <button type="button" class="pw-eye" id="cpEyeNew" aria-label="Lihat atau sembunyikan kata sandi baru">👁</button>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:16px">
+                <label for="cpConfirm">Konfirmasi Kata Sandi Baru</label>
+                <div class="pw-wrap">
+                  <input class="input" id="cpConfirm" type="password" autocomplete="new-password" placeholder="Ketik ulang kata sandi baru" />
+                  <button type="button" class="pw-eye" id="cpEyeConfirm" aria-label="Lihat atau sembunyikan konfirmasi kata sandi baru">👁</button>
+                </div>
+              </div>
+              <button class="btn primary block" type="submit" id="changePwBtn">Simpan Kata Sandi Baru</button>
+            </div>
+          </form>
+
           <div class="panel">
             <h3>Cadangan Data</h3>
             <p class="p-sub">Unduh salinan semua data toko (produk, pesanan, pengaturan, chat) sebagai file JSON, atau pulihkan dari file cadangan.</p>
@@ -1554,7 +1585,7 @@
             <h3>Update Aplikasi</h3>
             <p class="p-sub">Aplikasi ini memeriksa update secara otomatis (saat dibuka, tiap ±1 menit, dan tiap kembali dibuka). Kalau ada versi baru, tulisan <b>“Update baru tersedia!”</b> dengan tombol <b>Perbarui</b> muncul sendiri di bagian atas aplikasi — ketuk tombol itu dan aplikasi langsung sinkron ke versi baru, tidak perlu membuka Chrome dulu.</p>
             <p>Status: <b id="updateStatus">Memeriksa…</b></p>
-            <p style="margin-top:2px">Versi yang sedang dipakai: <b id="appVersionLabel">v53</b></p>
+            <p style="margin-top:2px">Versi yang sedang dipakai: <b id="appVersionLabel">v54</b></p>
             <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px">
               <button class="btn" type="button" id="checkUpdateBtn">Cek Update Sekarang</button>
               <button class="btn gold hidden" type="button" id="settingsUpdateBtn">Perbarui Sekarang</button>
@@ -8339,7 +8370,7 @@
          lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
          Bila pemeriksaan gagal (offline / server tak terjangkau), banner
          tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
-      var APP_VERSION = "53";
+      var APP_VERSION = "54";
       var UPDATE_CHECK_MS = 60000;
       var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
       function parseVersionFromHtml(html) {
@@ -8544,6 +8575,49 @@
           if (sb) sb.auth.signOut();
           exitApp();
           toast("Kamu sudah logout. Sampai jumpa, bro!");
+        });
+
+        /* Ganti kata sandi (Pengaturan): kata sandi lama diverifikasi dengan
+           masuk ulang lewat Supabase Auth; bila benar, kata sandi akun
+           pemilik diganti lewat updateUser sehingga login berikutnya
+           memakai kata sandi baru. */
+        function changePwMsg(errText, okText) {
+          $("changePwErr").classList.toggle("hidden", !errText);
+          $("changePwErr").textContent = errText || "";
+          $("changePwOk").classList.toggle("hidden", !okText);
+          $("changePwOk").textContent = okText || "";
+        }
+        [["cpEyeOld", "cpOld"], ["cpEyeNew", "cpNew"], ["cpEyeConfirm", "cpConfirm"]].forEach(function (pair) {
+          $(pair[0]).addEventListener("click", function () {
+            var i = $(pair[1]); i.type = i.type === "password" ? "text" : "password";
+          });
+        });
+        $("changePwForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          if (!sb) { changePwMsg("Koneksi ke server belum siap. Muat ulang halaman ini."); return; }
+          var oldPw = $("cpOld").value;
+          var newPw = $("cpNew").value;
+          var confPw = $("cpConfirm").value;
+          changePwMsg("", "");
+          if (!oldPw) { changePwMsg("Kata sandi lama belum diisi."); return; }
+          if (newPw.length < 6) { changePwMsg("Kata sandi baru minimal 6 karakter."); return; }
+          if (confPw !== newPw) { changePwMsg("Konfirmasi kata sandi baru tidak sama dengan kata sandi baru. Periksa lagi ketikannya."); return; }
+          if (newPw === oldPw) { changePwMsg("Kata sandi baru sama dengan kata sandi lama. Pakai kata sandi yang berbeda."); return; }
+          var btn = $("changePwBtn");
+          btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Memeriksa kata sandi lama…';
+          var done = function () { btn.disabled = false; btn.textContent = "Simpan Kata Sandi Baru"; };
+          sb.auth.signInWithPassword({ email: OWNER_EMAIL, password: oldPw }).then(function (res) {
+            if (res.error) { done(); changePwMsg("Kata sandi lama salah. Periksa lagi, lalu coba lagi."); return; }
+            btn.innerHTML = '<span class="spin"></span> Menyimpan kata sandi baru…';
+            sb.auth.updateUser({ password: newPw }).then(function (r2) {
+              done();
+              if (r2.error) { changePwMsg(friendlyAuthErr(r2.error)); return; }
+              $("cpOld").value = ""; $("cpNew").value = ""; $("cpConfirm").value = "";
+              $("cpOld").type = "password"; $("cpNew").type = "password"; $("cpConfirm").type = "password";
+              changePwMsg("", "Kata sandi berhasil diganti. Masuk berikutnya pakai kata sandi baru ini.");
+              toast("Kata sandi pemilik berhasil diganti.", "ok");
+            }).catch(function (err) { done(); changePwMsg(friendlyAuthErr(err)); });
+          }).catch(function (err) { done(); changePwMsg(friendlyAuthErr(err)); });
         });
         var copyStoreLinkBtn = $("copyStoreLinkBtn");
         if (copyStoreLinkBtn) copyStoreLinkBtn.addEventListener("click", function () { copyText(BUYER_BASE, "Link toko disalin"); });
