@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="id" data-app-version="52">
+<html lang="id" data-app-version="53">
   <head>
     <meta charset="utf-8" />
-    <meta name="app-version" content="52" />
+    <meta name="app-version" content="53" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0d2a47" />
@@ -59,9 +59,27 @@
       };
       window.__supabaseReady = window.__loadSupabase();
     </script>
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
+      /* OneSignal HANYA dimuat saat aplikasi berjalan sebagai aplikasi
+         terpasang (mode standalone / PWA, display-mode: standalone). Di tab
+         browser biasa SDK-nya TIDAK dimuat sama sekali: tidak ada
+         inisialisasi OneSignal, tidak ada pendaftaran service worker, dan
+         tidak ada langganan push — supaya langganan push & service worker
+         hanya milik aplikasi terpasang, bukan milik tab Chrome. Antrian
+         OneSignalDeferred tetap disiapkan kosong supaya kode lain aman;
+         isinya tidak akan pernah dijalankan di tab browser karena SDK-nya
+         memang tidak pernah sampai. */
       window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.__TTG_STANDALONE = false;
+      try {
+        window.__TTG_STANDALONE = !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true);
+      } catch (e) {}
+      if (window.__TTG_STANDALONE) {
+        var osSdk = document.createElement("script");
+        osSdk.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+        osSdk.defer = true;
+        (document.head || document.documentElement).appendChild(osSdk);
+      }
     </script>
     <script>
       /* Posisi tampilan terakhir dibaca SEKARANG — sebelum tampilan pertama digambar —
@@ -1536,7 +1554,7 @@
             <h3>Update Aplikasi</h3>
             <p class="p-sub">Aplikasi ini memeriksa update secara otomatis (saat dibuka, tiap ±1 menit, dan tiap kembali dibuka). Kalau ada versi baru, tulisan <b>“Update baru tersedia!”</b> dengan tombol <b>Perbarui</b> muncul sendiri di bagian atas aplikasi — ketuk tombol itu dan aplikasi langsung sinkron ke versi baru, tidak perlu membuka Chrome dulu.</p>
             <p>Status: <b id="updateStatus">Memeriksa…</b></p>
-            <p style="margin-top:2px">Versi yang sedang dipakai: <b id="appVersionLabel">v52</b></p>
+            <p style="margin-top:2px">Versi yang sedang dipakai: <b id="appVersionLabel">v53</b></p>
             <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px">
               <button class="btn" type="button" id="checkUpdateBtn">Cek Update Sekarang</button>
               <button class="btn gold hidden" type="button" id="settingsUpdateBtn">Perbarui Sekarang</button>
@@ -1548,6 +1566,7 @@
             <p class="muted">Terima notifikasi di HP ini saat ada pesanan baru atau chat pembeli baru, meski aplikasi pemilik sedang tertutup.</p>
             <p>Status: <b id="notifStatus">Memeriksa…</b></p>
             <button type="button" class="btn" id="notifBtn">Aktifkan Notifikasi</button>
+            <p class="muted" id="notifBrowserHint" style="display:none">Kamu sedang membuka dari tab browser. Notifikasi hanya bisa aktif dari aplikasi <b>TTG Pemilik</b> yang terpasang di layar utama — buka aplikasinya, lalu aktifkan notifikasi di sini.</p>
             <p class="muted" id="notifHint" style="display:none">Izin notifikasi pernah ditolak di browser ini. Aktifkan lewat pengaturan situs browser (ikon gembok di address bar → Notifikasi → Izinkan), lalu buka lagi aplikasi ini.</p>
           </div>
         </section>
@@ -1662,7 +1681,22 @@
       var oneSignalDone = false;
       var oneSignalTimer = null;
 
+      /* Benar hanya bila aplikasi berjalan sebagai aplikasi terpasang
+         (display-mode: standalone, atau navigator.standalone di iOS).
+         Nilai awalnya dihitung skrip kecil di <head> — di sanalah SDK
+         OneSignal diputuskan dimuat atau tidak. */
+      function isStandaloneMode() {
+        if (typeof window.__TTG_STANDALONE === "boolean") return window.__TTG_STANDALONE;
+        try {
+          return !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true);
+        } catch (e) { return false; }
+      }
+
       function initOneSignal() {
+        /* Di tab browser biasa OneSignal TIDAK diinisialisasi sama sekali —
+           tidak ada pendaftaran service worker dan tidak ada langganan push
+           dari Chrome. Langganan hanya boleh lahir dari aplikasi terpasang. */
+        if (!isStandaloneMode()) { updateNotifStatus("bukan-aplikasi"); return; }
         if (!window.OneSignalDeferred || !ONESIGNAL_APP_ID) { updateNotifStatus("belum-dikonfigurasi"); return; }
         oneSignalStage = "Memuat SDK OneSignal…";
         updateNotifStatus("tahap-sdk");
@@ -1707,6 +1741,11 @@
 
       async function onNotifBtnClick() {
         var btn = document.getElementById("notifBtn");
+        if (!isStandaloneMode()) {
+          updateNotifStatus("bukan-aplikasi");
+          toast("Notifikasi hanya bisa diaktifkan dari aplikasi TTG Pemilik yang terpasang di layar utama. Buka aplikasinya, lalu Pengaturan → Notifikasi → Aktifkan.", "err");
+          return;
+        }
         if (!window.OneSignal || !oneSignalReady) return;
         if (btn) { btn.disabled = true; btn.textContent = "Memproses…"; }
         var wantActive = null;
@@ -1766,7 +1805,18 @@
         var el = document.getElementById("notifStatus");
         var btn = document.getElementById("notifBtn");
         var hint = document.getElementById("notifHint");
+        var bh = document.getElementById("notifBrowserHint");
         if (!el) return;
+        /* Tab browser biasa: OneSignal tidak pernah jalan di sini, jadi
+           statusnya selalu penjelasan ini — bukan "Memeriksa…" selamanya. */
+        if (force === "bukan-aplikasi" || !isStandaloneMode()) {
+          el.textContent = "Hanya bisa aktif dari aplikasi TTG Pemilik yang terpasang";
+          if (btn) { btn.textContent = "Aktifkan Notifikasi"; btn.disabled = false; }
+          if (bh) bh.style.display = "block";
+          if (hint) hint.style.display = "none";
+          return;
+        }
+        if (bh) bh.style.display = "none";
         if (force === "belum-dikonfigurasi") { el.textContent = "Belum dikonfigurasi (App ID belum diisi)"; return; }
         if (force === "gagal") { el.textContent = "Gagal memuat OneSignal (cek koneksi / App ID)"; return; }
         if (force === "tahap-sdk") { el.textContent = "Memuat SDK OneSignal…"; return; }
@@ -8289,7 +8339,7 @@
          lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
          Bila pemeriksaan gagal (offline / server tak terjangkau), banner
          tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
-      var APP_VERSION = "52";
+      var APP_VERSION = "53";
       var UPDATE_CHECK_MS = 60000;
       var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
       function parseVersionFromHtml(html) {
