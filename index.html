@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="id" data-app-version="55">
+<html lang="id" data-app-version="57">
   <head>
     <meta charset="utf-8" />
-    <meta name="app-version" content="55" />
+    <meta name="app-version" content="57" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0d2a47" />
@@ -204,7 +204,8 @@
       .login-note{font-size:12.5px;color:var(--ink-3);text-align:center;margin-top:16px}
 
       /* ---------- App frame ---------- */
-      .app-header{position:sticky;top:0;z-index:40;background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(13,42,71,.25)}
+      .sticky-head{position:sticky;top:0;z-index:40}
+      .app-header{background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(13,42,71,.25)}
       .app-header-in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
       .app-header img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)}
       .app-header .h-title{flex:1;min-width:0}
@@ -213,7 +214,7 @@
       .app-header .h-unread{display:inline-flex;align-items:center;gap:5px;background:var(--red);color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 11px;margin-top:4px;line-height:1.5}
       .hbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:9px;padding:7px 12px;font-weight:600;font-size:13px;min-height:40px}
       .hbtn:active{background:rgba(255,255,255,.22)}
-      .tabbar{position:sticky;top:64px;z-index:39;background:var(--card);border-bottom:1px solid var(--line)}
+      .tabbar{background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 6px 14px rgba(13,42,71,.10)}
       .tabbar-in{max-width:1080px;margin:0 auto;display:flex;gap:2px;padding:6px 10px;overflow-x:auto;scrollbar-width:none}
       .tabbar-in::-webkit-scrollbar{display:none}
       .tab{flex:1 0 auto;border:0;background:transparent;border-radius:10px;padding:9px 13px;font-weight:600;color:var(--ink-2);min-height:44px;position:relative;white-space:nowrap}
@@ -309,7 +310,7 @@
       @media (max-width:480px){.otabs button{font-size:13.5px;padding:9px 4px;gap:5px}.otabs .otab-count{min-width:21px;height:21px;font-size:11px;padding:0 5px}}
       .oc-cancel{margin-top:10px;background:var(--red-soft);border:1px solid #efc4c1;border-radius:10px;padding:9px 11px;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
       .oc-cancel b{color:var(--red)}
-      #ordersList,.order-card{scroll-margin-top:136px}
+      #ordersList,.order-card{scroll-margin-top:188px}
       .pager{margin-top:4px}
       .pager-info{text-align:center;font-size:13px;color:var(--ink-2);margin:2px 0 10px}
       .pager-btns{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
@@ -1120,6 +1121,7 @@
 
     <!-- ================= APP ================= -->
     <div id="appView" class="hidden">
+      <div class="sticky-head">
       <header class="app-header">
         <div class="app-header-in">
           <img src="assets/img-a83f25c87bb7.webp" alt="Logo TTG pemilik" />
@@ -1147,6 +1149,7 @@
           <button class="tab" data-view="settings" type="button">Pengaturan</button>
         </div>
       </nav>
+      </div>
 
       <main>
         <!-- ===== DASHBOARD ===== -->
@@ -8398,7 +8401,7 @@
          lewat tombol "Cek Update Sekarang" di Pengaturan → Update Aplikasi.
          Bila pemeriksaan gagal (offline / server tak terjangkau), banner
          tidak dimunculkan dan pemeriksaan berikutnya mencoba lagi. */
-      var APP_VERSION = "56";
+      var APP_VERSION = "57";
       var UPDATE_CHECK_MS = 60000;
       var updateState = { checking: false, found: null, dismissedFor: null, timer: null, started: false };
       function parseVersionFromHtml(html) {
